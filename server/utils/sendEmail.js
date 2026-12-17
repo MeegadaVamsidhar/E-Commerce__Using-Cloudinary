@@ -1,10 +1,24 @@
 const nodemailer = require('nodemailer');
 
+const isEmailConfigured = () => Boolean(
+  process.env.SMTP_HOST &&
+  Number.isInteger(Number(process.env.SMTP_PORT)) &&
+  Number(process.env.SMTP_PORT) > 0 &&
+  process.env.SMTP_USER &&
+  process.env.SMTP_PASS &&
+  process.env.FROM_NAME &&
+  process.env.FROM_EMAIL
+);
+
 const sendEmail = async ({ to, subject, html }) => {
+  if (!isEmailConfigured()) {
+    throw new Error('Email delivery is not configured.');
+  }
+  const port = Number(process.env.SMTP_PORT);
   const transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: process.env.SMTP_PORT,
-    secure: false,
+    port,
+    secure: port === 465,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
@@ -46,4 +60,4 @@ const orderConfirmationTemplate = (order, user) => `
   </div>
 `;
 
-module.exports = { sendEmail, orderConfirmationTemplate };
+module.exports = { sendEmail, orderConfirmationTemplate, isEmailConfigured };

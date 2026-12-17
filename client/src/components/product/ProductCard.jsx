@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { FiShoppingCart, FiHeart, FiStar, FiCheck, FiBell, FiUsers } from 'react-icons/fi'
-import { addToCart } from '../../redux/slices/cartSlice'
+import { FiBarChart2, FiHeart, FiStar, FiUsers } from 'react-icons/fi'
 import { toggleWishlist } from '../../redux/slices/wishlistSlice'
-import StarRating from '../common/StarRating'
+import { MAX_COMPARE_PRODUCTS, toggleCompare } from '../../redux/slices/compareSlice'
 import { formatPrice, truncate } from '../../utils/helpers'
-import api from '../../services/api'
 import toast from 'react-hot-toast'
 
 const ProductCard = ({ product }) => {
@@ -14,108 +12,120 @@ const ProductCard = ({ product }) => {
   const navigate = useNavigate()
   const { user } = useSelector((state) => state.auth)
   const { products: wishlistProducts } = useSelector((state) => state.wishlist)
+  const { ids: compareIds } = useSelector((state) => state.compare)
   const [imgError, setImgError] = useState(false)
-  const [addingToCart, setAddingToCart] = useState(false)
-  const [subscribed, setSubscribed] = useState(false)
-  const [subscribing, setSubscribing] = useState(false)
 
-  const isWishlisted = wishlistProducts.some((p) => p._id === product._id)
+  const isWishlisted = wishlistProducts.some((item) => item._id === product._id)
+  const isCompared = compareIds.includes(product._id)
   const discountPercent = product.lowestPrice > 0 && product.highestPrice > product.lowestPrice
     ? Math.round(((product.highestPrice - product.lowestPrice) / product.highestPrice) * 100)
     : 0
-  const imageUrl = !imgError && product.images?.[0]?.url
-    ? product.images[0].url
-    : 'https://via.placeholder.com/400x400/1a1a2e/6366f1?text=No+Image'
+  const imageUrl = product.images?.[0]?.url
 
-  const handleNotifyMe = async (e) => {
-    e.preventDefault()
-    e.stopPropagation()
+  const handleWishlist = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
     if (!user) {
-      toast.error('Please login first')
-      return navigate('/login')
+      toast.error('Please log in to save items')
+      navigate('/login')
+      return
     }
-    setSubscribing(true)
-    try {
-      await api.post(`/notifications/subscribe/${product._id}`)
-      setSubscribed(true)
-      toast.success('You will be notified when this product is back in stock!')
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to subscribe')
-    } finally {
-      setSubscribing(false)
+    dispatch(toggleWishlist(product._id))
+  }
+
+  const handleCompare = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!isCompared && compareIds.length >= MAX_COMPARE_PRODUCTS) {
+      toast.error(`Compare up to ${MAX_COMPARE_PRODUCTS} products at a time.`)
+      return
     }
+    dispatch(toggleCompare(product._id))
+    toast.success(isCompared ? 'Removed from comparison.' : 'Added to comparison.')
   }
 
   return (
-    <Link to={`/products/${product._id}`} className="group block h-full">
-      <div className="product-card h-full flex flex-col relative overflow-hidden rounded-2xl">
-        <div className="relative h-[220px] overflow-hidden bg-white/5">
-          <img
-            src={imageUrl}
-            alt={product.name}
-            onError={() => setImgError(true)}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
-          />
-
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-          <div className="absolute top-3 left-3 flex flex-col gap-2">
+    <article className="product-card marketplace-product-card group flex h-full flex-col overflow-hidden rounded-2xl">
+      <div className="relative">
+        <Link to={`/products/${product._id}`} className="block">
+          <div className="marketplace-product-image relative h-[220px] overflow-hidden bg-white/5">
+            {imageUrl && !imgError ? (
+              <img
+                src={imageUrl}
+                alt={product.name}
+                onError={() => setImgError(true)}
+                loading="lazy"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                Image unavailable
+              </div>
+            )}
             {discountPercent > 0 && (
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg">
-                -{discountPercent}%
+              <span className="absolute left-3 top-3 rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-white">
+                Save {discountPercent}%
               </span>
             )}
             {product.isFeatured && (
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-orange-600 shadow-lg">
+              <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur">
                 Featured
               </span>
             )}
           </div>
-
-          {product.sellerCount > 1 && (
-            <div className="absolute bottom-3 right-3 flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-white bg-black/60 backdrop-blur-sm">
-              <FiUsers size={10} /> {product.sellerCount} sellers
-            </div>
-          )}
-
-          <div className="absolute bottom-3 left-3 right-3 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-            <button
-              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-primary-500 to-purple-600 hover:from-primary-600 hover:to-purple-700 backdrop-blur-md shadow-lg transition-all"
-              onClick={() => {}}
-            >
-              <FiShoppingCart size={14} /> View Options
-            </button>
-          </div>
-        </div>
-
-        <div className="p-4 flex-1 flex flex-col">
-          <span className="badge-primary text-[10px] mb-2 inline-block w-fit">
-            {product.category || 'Product'}
+        </Link>
+        <button
+          type="button"
+          onClick={handleCompare}
+          aria-label={isCompared ? 'Remove from comparison' : 'Compare product'}
+          title={isCompared ? 'Remove from comparison' : 'Compare product'}
+          className={`absolute right-14 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/50 backdrop-blur transition-colors ${
+            isCompared ? 'text-amber-300' : 'text-white hover:text-amber-300'
+          }`}
+        >
+          <FiBarChart2 size={17} />
+        </button>
+        <button
+          type="button"
+          onClick={handleWishlist}
+          aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+          title={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+          className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/50 backdrop-blur transition-colors ${
+            isWishlisted ? 'text-rose-400' : 'text-white hover:text-rose-400'
+          }`}
+        >
+          <FiHeart size={17} fill={isWishlisted ? 'currentColor' : 'none'} />
+        </button>
+        {product.sellerCount > 1 && (
+          <span className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs text-white backdrop-blur">
+            <FiUsers size={11} /> {product.sellerCount} sellers
           </span>
-
-          <h3 className="text-white font-semibold text-sm group-hover:text-primary-400 transition-colors line-clamp-2 mb-2 min-h-[2.5rem]">
-            {truncate(product.name, 50)}
-          </h3>
-
-          <div className="flex items-center gap-1.5 mb-3">
-            <div className="flex items-center gap-1">
-              <FiStar size={12} className={product.avgRating >= 4 ? 'text-amber-400 fill-amber-400' : product.avgRating >= 3 ? 'text-amber-400' : 'text-slate-600'} />
-              <span className="text-xs font-semibold text-amber-400">{product.avgRating?.toFixed(1) || '0.0'}</span>
-            </div>
-            <span className="text-xs text-slate-500">({product.totalReviews || 0})</span>
-          </div>
-
-          <div className="mt-auto flex items-baseline gap-2">
-            <p className="text-lg font-bold text-white">{formatPrice(product.lowestPrice)}</p>
-            {product.highestPrice > product.lowestPrice && (
-              <p className="text-xs text-slate-500 line-through">{formatPrice(product.highestPrice)}</p>
-            )}
-          </div>
-        </div>
+        )}
       </div>
-    </Link>
+
+      <Link to={`/products/${product._id}`} className="flex flex-1 flex-col p-4">
+        <span className="badge-primary mb-2 inline-block w-fit text-[10px]">
+          {product.category || 'Product'}
+        </span>
+        <h3 className="mb-2 min-h-[2.5rem] text-sm font-semibold text-white transition-colors hover:text-primary-400">
+          {truncate(product.name, 50)}
+        </h3>
+        <div className="mb-3 flex items-center gap-1.5">
+          <FiStar
+            size={12}
+            className={product.avgRating >= 4 ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}
+          />
+          <span className="text-xs font-medium text-amber-400">{product.avgRating?.toFixed(1) || '0.0'}</span>
+          <span className="text-xs text-slate-500">({product.totalReviews || 0})</span>
+        </div>
+        <div className="mt-auto flex items-baseline gap-2">
+          <p className="text-lg font-bold text-white">{formatPrice(product.lowestPrice)}</p>
+          {product.highestPrice > product.lowestPrice && (
+            <p className="text-xs text-slate-500 line-through">{formatPrice(product.highestPrice)}</p>
+          )}
+        </div>
+      </Link>
+    </article>
   )
 }
 

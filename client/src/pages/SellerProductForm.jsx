@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useParams } from 'react-router-dom'
-import { FiArrowLeft, FiUpload, FiSave } from 'react-icons/fi'
+import { FiArrowLeft, FiSave } from 'react-icons/fi'
 import { getSellerProducts, createSellerProduct, updateSellerProduct } from '../services/sellerService'
-import api from '../services/api'
+import FileUpload from '../components/common/FileUpload'
 import toast from 'react-hot-toast'
-
-const CATEGORIES = ['Electronics', 'Fashion', 'Home & Living', 'Beauty', 'Sports', 'Books', 'Toys', 'Grocery', 'Automotive', 'Other']
+import { fetchCategories } from '../redux/slices/productSlice'
 
 const SellerProductForm = () => {
   const { id } = useParams()
   const isEditing = Boolean(id)
   const navigate = useNavigate()
+  const dispatch = useDispatch()
+  const { categories } = useSelector((state) => state.product)
   const [form, setForm] = useState({
     name: '', description: '', price: '', originalPrice: '',
     category: 'Electronics', brand: '', stock: '',
@@ -18,6 +20,16 @@ const SellerProductForm = () => {
   })
   const [uploading, setUploading] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (categories.length === 0) dispatch(fetchCategories())
+  }, [categories.length, dispatch])
+
+  useEffect(() => {
+    if (!isEditing && categories.length > 0 && !categories.some((category) => category.name === form.category)) {
+      setForm((previous) => ({ ...previous, category: categories[0].name }))
+    }
+  }, [categories, form.category, isEditing])
 
   useEffect(() => {
     if (isEditing) {
@@ -51,21 +63,8 @@ const SellerProductForm = () => {
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
   }
 
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    const formData = new FormData()
-    formData.append('image', file)
-    setUploading(true)
-    try {
-      const res = await api.post('/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
-      setForm((prev) => ({ ...prev, images: [...prev.images, { public_id: res.data.public_id, url: res.data.url }] }))
-      toast.success('Image uploaded!')
-    } catch (err) {
-      toast.error('Image upload failed')
-    } finally {
-      setUploading(false)
-    }
+  const handleImagesUploaded = (images) => {
+    setForm((prev) => ({ ...prev, images: [...prev.images, ...images] }))
   }
 
   const removeImage = (index) => {
@@ -136,8 +135,8 @@ const SellerProductForm = () => {
             <div>
               <label className="input-label">Category *</label>
               <select name="category" value={form.category} onChange={handleChange} className="input-field">
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat} style={{ background: '#0a0820' }}>{cat}</option>
+                {categories.map((category) => (
+                  <option key={category._id || category.slug} value={category.name} style={{ background: '#0a0820' }}>{category.name}</option>
                 ))}
               </select>
             </div>
@@ -168,27 +167,14 @@ const SellerProductForm = () => {
 
         <div className="glass-card p-6">
           <h2 className="text-white font-semibold mb-4">Product Images *</h2>
-          <div className="flex flex-wrap gap-3 mb-4">
-            {form.images.map((img, idx) => (
-              <div key={idx} className="relative group">
-                <img src={img.url} alt={`Product ${idx + 1}`} className="w-20 h-20 rounded-xl object-cover" />
-                <button type="button" onClick={() => removeImage(idx)} className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">×</button>
-                {idx === 0 && <span className="absolute bottom-1 left-1 text-xs bg-primary-500 text-white px-1 rounded">Main</span>}
-              </div>
-            ))}
-            <label className="w-20 h-20 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all" style={{ border: '2px dashed rgba(99,102,241,0.3)', background: 'rgba(99,102,241,0.05)' }}>
-              <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" disabled={uploading} />
-              {uploading ? (
-                <div className="w-5 h-5 border-2 border-primary-400 border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  <FiUpload size={18} className="text-primary-400" />
-                  <span className="text-primary-400 text-xs mt-1">Upload</span>
-                </>
-              )}
-            </label>
-          </div>
-          <p className="text-slate-500 text-xs">Max 5MB per image. JPG, PNG, WebP accepted.</p>
+          <FileUpload
+            type="image"
+            multiple
+            onFilesUploaded={handleImagesUploaded}
+            onUploadingChange={setUploading}
+            existingFiles={form.images}
+            onRemoveFile={removeImage}
+          />
         </div>
 
         <button type="submit" disabled={loading || uploading} className="btn-primary w-full py-4 text-base disabled:opacity-60">

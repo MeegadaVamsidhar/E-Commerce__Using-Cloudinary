@@ -1,217 +1,150 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { FiArrowRight, FiShoppingBag, FiStar, FiShield, FiTruck, FiHeadphones, FiZap, FiAward, FiTrendingUp } from 'react-icons/fi'
+import { FiArrowRight, FiShield, FiTruck, FiRefreshCw } from 'react-icons/fi'
 import { fetchFeatured, fetchCategories } from '../redux/slices/productSlice'
-import { fetchCart } from '../redux/slices/cartSlice'
-import { fetchWishlist } from '../redux/slices/wishlistSlice'
 import ProductCard from '../components/product/ProductCard'
 import SkeletonCard from '../components/common/SkeletonCard'
+import CloudinaryImageGallery from '../components/product/CloudinaryImageGallery'
+import { formatPrice } from '../utils/helpers'
 
-const CATEGORY_CONFIG = [
-  { name: 'Electronics', emoji: '💻', gradient: 'from-blue-600 to-cyan-500', count: '2.5K+' },
-  { name: 'Fashion', emoji: '👗', gradient: 'from-pink-600 to-rose-500', count: '3.2K+' },
-  { name: 'Home & Living', emoji: '🏡', gradient: 'from-emerald-600 to-teal-500', count: '1.8K+' },
-  { name: 'Beauty', emoji: '✨', gradient: 'from-purple-600 to-fuchsia-500', count: '900+' },
-  { name: 'Sports', emoji: '⚽', gradient: 'from-orange-600 to-amber-500', count: '1.2K+' },
-  { name: 'Books', emoji: '📚', gradient: 'from-indigo-600 to-violet-500', count: '5K+' },
-  { name: 'Toys', emoji: '🧸', gradient: 'from-yellow-500 to-orange-400', count: '800+' },
-  { name: 'Grocery', emoji: '🛒', gradient: 'from-green-600 to-lime-500', count: '4K+' },
-]
-
-const FEATURES = [
-  { icon: <FiTruck size={24} />, title: 'Free Delivery', desc: 'On orders above ₹999', color: 'text-blue-400' },
-  { icon: <FiShield size={24} />, title: 'Secure Payments', desc: '100% safe & encrypted', color: 'text-emerald-400' },
-  { icon: <FiStar size={24} />, title: 'Premium Quality', desc: 'Curated products', color: 'text-amber-400' },
-  { icon: <FiHeadphones size={24} />, title: '24/7 Support', desc: 'Always here for you', color: 'text-purple-400' },
-]
-
-const STATS = [
-  { icon: <FiTrendingUp size={20} />, value: '50K+', label: 'Happy Customers' },
-  { icon: <FiAward size={20} />, value: '10K+', label: 'Products' },
-  { icon: <FiZap size={20} />, value: '99.9%', label: 'Uptime' },
-  { icon: <FiStar size={20} />, value: '4.9', label: 'Average Rating' },
+const CATEGORY_MARKS = ['01', '02', '03', '04', '05', '06', '07', '08']
+const DEFAULT_CATEGORIES = [
+  { name: 'Electronics', slug: 'electronics' },
+  { name: 'Fashion', slug: 'fashion' },
+  { name: 'Home & Living', slug: 'home-living' },
+  { name: 'Beauty', slug: 'beauty' },
+  { name: 'Sports & Outdoors', slug: 'sports-outdoors' },
 ]
 
 const Home = () => {
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { featured, loading } = useSelector((state) => state.product)
+  const { featured, categories, featuredLoading } = useSelector((state) => state.product)
   const { user } = useSelector((state) => state.auth)
-  const [visibleCategories, setVisibleCategories] = useState(0)
+  const heroProduct = featured.find((product) => product.images?.[0]?.url) || featured[0]
+  const displayCategories = categories.length > 0 ? categories : DEFAULT_CATEGORIES
 
   useEffect(() => {
-    if (user?.role === 'admin') {
+    if (['admin', 'sales_admin'].includes(user?.role)) {
       navigate('/admin', { replace: true })
-      return
-    }
-    if (user?.role === 'seller') {
-      navigate('/seller', { replace: true })
       return
     }
     dispatch(fetchFeatured())
     dispatch(fetchCategories())
-    if (user) {
-      dispatch(fetchCart())
-      dispatch(fetchWishlist())
-    }
-
-    const timer = setInterval(() => {
-      setVisibleCategories((prev) => (prev < CATEGORY_CONFIG.length ? prev + 1 : prev))
-    }, 100)
-
-    return () => clearInterval(timer)
-  }, [dispatch, user])
+  }, [dispatch, navigate, user?.role])
 
   return (
-    <div className="pt-16">
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-grid">
-        <div className="absolute inset-0 bg-noise" />
-        
-        <div className="absolute inset-0">
-          <div className="absolute w-[500px] h-[500px] rounded-full blur-3xl animate-float" style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.25), transparent)', top: '-10%', left: '-5%' }} />
-          <div className="absolute w-[400px] h-[400px] rounded-full blur-3xl animate-float" style={{ background: 'radial-gradient(circle, rgba(217,70,239,0.2), transparent)', bottom: '10%', right: '-5%', animationDelay: '2s' }} />
-          <div className="absolute w-[300px] h-[300px] rounded-full blur-3xl animate-float" style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.15), transparent)', top: '40%', left: '60%', animationDelay: '4s' }} />
-        </div>
-
-        <div className="relative z-10 text-center px-4 max-w-5xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium text-primary-300 mb-8 animate-fade-in" style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}>
-            <span className="w-2 h-2 rounded-full bg-primary-400 animate-pulse" />
-            New arrivals every week
+    <div className="marketplace-page marketplace-home min-h-screen pt-16 md:pt-[108px]">
+      <section className="home-hero px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+        <div className="mx-auto grid max-w-7xl items-center gap-7 lg:grid-cols-[1fr_0.9fr] lg:gap-12">
+          <div className="max-w-2xl">
+            <p className="home-eyebrow">Good finds, made simple</p>
+            <h1 className="font-display mt-3 text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Everyday things.<br />
+              <span className="gradient-text">A little better.</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400 sm:mt-5 sm:text-base sm:leading-7">
+              Thoughtfully picked essentials across home, tech, style, and more. Find what you need, enjoy a smoother checkout, and follow every order.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/products" className="btn-primary px-6 py-3">
+                Explore the shop <FiArrowRight size={17} />
+              </Link>
+              <Link to="/products?isFeatured=true" className="btn-secondary px-6 py-3">
+                Featured picks
+              </Link>
+            </div>
+            <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500 sm:text-sm">
+              <span className="flex items-center gap-2"><FiShield className="text-primary-400" /> Secure checkout</span>
+              <span className="flex items-center gap-2"><FiTruck className="text-primary-400" /> Order tracking</span>
+              <span className="flex items-center gap-2"><FiRefreshCw className="text-primary-400" /> Order updates</span>
+            </div>
           </div>
 
-          <h1 className="font-display font-bold leading-tight mb-6 animate-slide-up text-5xl sm:text-6xl md:text-7xl lg:text-8xl">
-            Discover <span className="gradient-text-animated">Premium</span><br />Shopping Experience
-          </h1>
-
-          <p className="text-slate-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 animate-slide-up" style={{ animationDelay: '0.2s' }}>
-            Explore thousands of curated products with fast delivery, secure payments, and unbeatable prices.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16 animate-slide-up" style={{ animationDelay: '0.4s' }}>
-            <Link to="/products" className="btn-primary text-base px-8 py-4 rounded-2xl text-lg">
-              <FiShoppingBag size={20} /> Start Shopping <FiArrowRight size={18} />
-            </Link>
-            <Link to="/products?isFeatured=true" className="btn-secondary text-base px-8 py-4 rounded-2xl text-lg">
-              View Featured
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto animate-slide-up" style={{ animationDelay: '0.6s' }}>
-            {STATS.map((stat) => (
-              <div key={stat.label} className="flex flex-col items-center gap-1 p-4 rounded-xl" style={{ background: 'rgba(22,19,61,0.4)', border: '1px solid rgba(99,102,241,0.1)' }}>
-                <div className="text-primary-400 mb-1">{stat.icon}</div>
-                <p className="text-white font-bold text-xl md:text-2xl">{stat.value}</p>
-                <p className="text-slate-500 text-xs">{stat.label}</p>
+          <div className="home-hero-visual">
+            {heroProduct?.images?.[0]?.url ? (
+              <img
+                src={heroProduct.images[0].url}
+                alt={heroProduct.name}
+                className="home-hero-image"
+                fetchPriority="high"
+              />
+            ) : (
+              <div className="home-hero-placeholder" aria-hidden="true">
+                <div className="home-hero-art">
+                  <span className="home-hero-art-label">SHOPNOVA / EVERYDAY</span>
+                  <span className="home-hero-art-copy">Good finds,<br />thoughtfully picked.</span>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 rounded-full border-2 border-white/20 flex items-start justify-center p-1">
-            <div className="w-1.5 h-3 rounded-full bg-primary-400 animate-pulse" />
+            )}
+            {heroProduct && (
+              <Link to={`/products/${heroProduct._id}`} className="home-hero-product">
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-slate-500">A good place to start</p>
+                  <p className="mt-1 font-semibold text-white">{heroProduct.name}</p>
+                </div>
+                <span className="font-semibold text-primary-400">{formatPrice(heroProduct.lowestPrice)}</span>
+              </Link>
+            )}
           </div>
         </div>
       </section>
 
-      <section className="py-20 px-4 max-w-7xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="section-title text-3xl md:text-4xl mb-3">Shop by <span className="gradient-text">Category</span></h2>
-          <p className="text-slate-400 max-w-lg mx-auto">Browse our extensive collection across multiple categories</p>
+      <section className="marketplace-panel mx-3 mt-4 px-4 py-5 sm:mx-6 sm:px-6 sm:py-7 lg:mx-auto lg:mt-6 lg:max-w-7xl lg:px-8">
+        <div className="mb-5 flex items-end justify-between gap-4">
+          <div>
+            <p className="home-eyebrow">Browse your way</p>
+            <h2 className="section-title mt-2 text-3xl sm:text-4xl">Shop by category</h2>
+          </div>
+          <Link to="/products" className="hidden items-center gap-2 text-sm text-primary-400 hover:text-primary-300 sm:flex">
+            All products <FiArrowRight size={15} />
+          </Link>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
-          {CATEGORY_CONFIG.map(({ name, emoji, gradient, count }, index) => (
-            <Link 
-              key={name} 
-              to={`/products?category=${name}`} 
-              className="group flex flex-col items-center gap-3 p-4 rounded-2xl transition-all duration-300 hover:-translate-y-2"
-              style={{ 
-                background: 'rgba(22,19,61,0.5)', 
-                border: '1px solid rgba(99,102,241,0.1)',
-                opacity: index < visibleCategories ? 1 : 0,
-                transform: index < visibleCategories ? 'translateY(0)' : 'translateY(20px)',
-                transition: 'all 0.4s ease'
-              }}
+        <div className="home-category-grid">
+          {displayCategories.map((category, index) => (
+            <Link
+              key={category._id || category.slug || category.name}
+              to={`/products?category=${encodeURIComponent(category.slug || category.name)}`}
+              className="home-category group"
             >
-              <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-2xl bg-gradient-to-br ${gradient} shadow-lg transition-transform group-hover:scale-110 group-hover:rotate-3`}>{emoji}</div>
-              <p className="text-white text-xs font-semibold">{name}</p>
-              <p className="text-slate-500 text-[10px]">{count}</p>
+              <span className="text-xs font-medium text-primary-400">{CATEGORY_MARKS[index % CATEGORY_MARKS.length]}</span>
+              <span className="font-medium text-white">{category.name}</span>
+              <FiArrowRight size={15} className="text-slate-500 transition-transform group-hover:translate-x-1" />
             </Link>
           ))}
         </div>
       </section>
 
-      <section className="py-20 px-4 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
+      <section className="marketplace-panel mx-3 mt-4 px-4 py-5 sm:mx-6 sm:px-6 sm:py-7 lg:mx-auto lg:mt-6 lg:max-w-7xl lg:px-8">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
           <div>
-            <h2 className="section-title text-3xl md:text-4xl">Featured <span className="gradient-text">Products</span></h2>
-            <p className="text-slate-400 mt-2">Handpicked items just for you</p>
+            <p className="home-eyebrow">Picked for you</p>
+            <h2 className="section-title mt-2 text-3xl sm:text-4xl">
+              {featured.length > 0 ? 'Featured products' : 'Items from Cloudinary'}
+            </h2>
+            <p className="mt-2 text-sm text-slate-400">
+              {featured.length > 0
+                ? 'A few customer favourites to get you started.'
+                : 'Browse the product images available in the store.'}
+            </p>
           </div>
-          <Link to="/products" className="btn-secondary px-6 py-3">
-            View All <FiArrowRight size={16} />
+          <Link
+            to={featured.length > 0 ? '/products?isFeatured=true' : '/products'}
+            className="btn-secondary px-5 py-2.5"
+          >
+            View all <FiArrowRight size={15} />
           </Link>
         </div>
-        {loading ? (
-          <div className="product-grid">{Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}</div>
+        {featuredLoading ? (
+          <div className="product-grid">{Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={index} />)}</div>
         ) : featured.length > 0 ? (
-          <div className="product-grid">{featured.map((p) => <ProductCard key={p._id} product={p} />)}</div>
+          <div className="product-grid marketplace-product-grid">{featured.slice(0, 4).map((product) => <ProductCard key={product._id} product={product} />)}</div>
         ) : (
-          <div className="text-center py-20 glass-card">
-            <p className="text-5xl mb-4 opacity-30">🛍️</p>
-            <h3 className="text-xl font-bold text-white mb-2">No featured products yet</h3>
-            <p className="text-slate-400 mb-6">Check back soon for amazing deals!</p>
-            <Link to="/products" className="btn-primary px-6 py-3">Browse All Products</Link>
-          </div>
+          <CloudinaryImageGallery />
         )}
       </section>
 
-      <section className="py-20 px-4" style={{ background: 'linear-gradient(180deg, rgba(22,19,61,0.3) 0%, transparent 100%)' }}>
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="section-title text-3xl md:text-4xl mb-3">Why Choose <span className="gradient-text">ShopNova</span></h2>
-            <p className="text-slate-400 max-w-lg mx-auto">We provide the best shopping experience</p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {FEATURES.map((f, index) => (
-              <div 
-                key={f.title} 
-                className="flex flex-col items-center text-center gap-4 p-8 rounded-2xl transition-all duration-300 hover:-translate-y-2"
-                style={{ 
-                  background: 'rgba(22,19,61,0.5)', 
-                  border: '1px solid rgba(99,102,241,0.1)',
-                }}
-              >
-                <div className={`w-16 h-16 rounded-2xl flex items-center justify-center ${f.color}`} style={{ background: 'rgba(99,102,241,0.1)' }}>
-                  {f.icon}
-                </div>
-                <h3 className="text-white font-bold text-lg">{f.title}</h3>
-                <p className="text-slate-400 text-sm">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 px-4">
-        <div className="max-w-4xl mx-auto">
-          <div className="glass-card p-8 md:p-12 text-center relative overflow-hidden">
-            <div className="absolute inset-0 bg-grid opacity-50" />
-            <div className="relative z-10">
-              <h2 className="font-display font-bold text-3xl md:text-4xl text-white mb-4">Ready to Start Shopping?</h2>
-              <p className="text-slate-400 mb-8 max-w-lg mx-auto">Join thousands of happy customers and discover amazing products at unbeatable prices.</p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link to="/register" className="btn-primary text-base px-8 py-4 rounded-2xl">
-                  Create Free Account <FiArrowRight size={18} />
-                </Link>
-                <Link to="/products" className="btn-secondary text-base px-8 py-4 rounded-2xl">
-                  Browse Products
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   )
 }

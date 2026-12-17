@@ -17,26 +17,44 @@ const AdminUsers = () => {
   const { users, totalUsers, loading } = useSelector((state) => state.admin)
   const { user: currentAdmin } = useSelector((state) => state.auth)
   const [search, setSearch] = useState('')
+  const [adminRequests, setAdminRequests] = useState([])
 
   useEffect(() => {
     dispatch(fetchAdminUsers())
-  }, [dispatch])
+    if (currentAdmin?.isMasterAdmin) {
+      api.get('/admin/admin-requests')
+        .then(({ data }) => setAdminRequests(data.requests))
+        .catch((error) => {
+          toast.error(error.response?.data?.message || 'Failed to load admin requests')
+        })
+    }
+  }, [currentAdmin?.isMasterAdmin, dispatch])
 
   // Promote/demote a user's role
-  const toggleRole = async (userId, currentRole) => {
-    const newRole = currentRole === 'admin' ? 'user' : 'admin'
+  const toggleRole = async (userId, newRole) => {
     try {
       await api.put(`/users/${userId}`, { role: newRole })
-      toast.success(`User role changed to ${newRole}`)
+      toast.success(`User role changed to ${newRole === 'sales_admin' ? 'Sales admin' : 'Customer'}`)
       dispatch(fetchAdminUsers()) // Refresh list
     } catch (err) {
-      toast.error('Failed to update role')
+      toast.error(err.response?.data?.message || 'Failed to update role')
+    }
+  }
+
+  const reviewAdminRequest = async (userId, decision) => {
+    try {
+      await api.put(`/admin/admin-requests/${userId}/${decision}`)
+      setAdminRequests((requests) => requests.filter((request) => request._id !== userId))
+      dispatch(fetchAdminUsers())
+      toast.success(`Admin request ${decision === 'approve' ? 'approved' : 'rejected'}`)
+    } catch (error) {
+      toast.error(error.response?.data?.message || `Failed to ${decision} admin request`)
     }
   }
 
   // Delete a user account (with guard against deleting yourself)
   const handleDelete = async (userId, userName) => {
-    if (userId === currentAdmin._id) return toast.error("You can't delete your own account!")
+    if (userId === currentAdmin.id) return toast.error("You can't delete your own account!")
     if (!window.confirm(`Delete user "${userName}"? This is irreversible.`)) return
     try {
       await api.delete(`/users/${userId}`)
@@ -58,9 +76,43 @@ const AdminUsers = () => {
       <div className="max-w-6xl mx-auto">
 
         <div className="mb-6">
-          <h1 className="font-display font-bold text-2xl text-white">👥 Users</h1>
-          <p className="text-slate-400 text-sm">{totalUsers} registered customers</p>
+          <h1 className="font-display font-bold text-2xl text-white">Customers and staff</h1>
+          <p className="text-slate-400 text-sm">{totalUsers} accounts</p>
         </div>
+
+        {currentAdmin?.isMasterAdmin && (
+          <section className="glass-card p-6 mb-6">
+            <h2 className="text-white font-semibold text-lg mb-4">Admin requests</h2>
+            {adminRequests.length === 0 ? (
+              <p className="text-slate-400 text-sm">No admin requests are waiting for approval.</p>
+            ) : (
+              <div className="space-y-3">
+                {adminRequests.map((request) => (
+                  <div key={request._id} className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-white font-medium">{request.name}</p>
+                      <p className="text-slate-400 text-sm">{request.email}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => reviewAdminRequest(request._id, 'approve')}
+                        className="btn-primary px-4 py-2 text-sm"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        onClick={() => reviewAdminRequest(request._id, 'reject')}
+                        className="rounded-lg border border-rose-400/30 px-4 py-2 text-sm text-rose-300 hover:bg-rose-500/10"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Search */}
         <div className="relative mb-6 max-w-md">
@@ -110,25 +162,30 @@ const AdminUsers = () => {
                     </td>
                     <td className="px-5 py-4 text-slate-300 text-sm">{u.email}</td>
                     <td className="px-5 py-4">
-                      <span className={u.role === 'admin' ? 'badge-primary' : 'badge-success'}>
-                        {u.role === 'admin' ? '🔑 Admin' : '👤 User'}
+                      <span className={['admin', 'sales_admin'].includes(u.role) ? 'badge-primary' : 'badge-success'}>
+                        {u.isMasterAdmin ? 'Owner' : u.role === 'sales_admin' ? 'Sales admin' : u.role === 'seller' ? 'Seller' : 'Customer'}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-slate-400 text-sm">{formatDate(u.createdAt)}</td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         {/* Role toggle — can't change your own role */}
-                        {u._id !== currentAdmin._id && (
+                        {currentAdmin?.isMasterAdmin &&
+                          u._id !== currentAdmin.id &&
+                          ['user', 'sales_admin'].includes(u.role) && (
                           <button
-                            onClick={() => toggleRole(u._id, u.role)}
+                            onClick={() => toggleRole(u._id, u.role === 'sales_admin' ? 'user' : 'sales_admin')}
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-primary-400 hover:bg-primary-500/10 transition-all"
-                            title={u.role === 'admin' ? 'Make User' : 'Make Admin'}
+                            title={u.role === 'sales_admin' ? 'Make Customer' : 'Make Sales Admin'}
                           >
-                            {u.role === 'admin' ? <FiUser size={14} /> : <FiShield size={14} />}
+                            {u.role === 'sales_admin' ? <FiUser size={14} /> : <FiShield size={14} />}
                           </button>
                         )}
                         {/* Delete — can't delete yourself or other admins */}
-                        {u._id !== currentAdmin._id && u.role !== 'admin' && (
+                        {currentAdmin?.isMasterAdmin &&
+                          u._id !== currentAdmin.id &&
+                          !u.isMasterAdmin &&
+                          u.role !== 'admin' && (
                           <button
                             onClick={() => handleDelete(u._id, u.name)}
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"

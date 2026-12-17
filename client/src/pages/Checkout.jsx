@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { FiChevronRight, FiCheck, FiMapPin, FiCreditCard, FiPackage, FiShoppingCart, FiAlertCircle } from 'react-icons/fi'
+import { FiChevronRight, FiCheck, FiMapPin, FiCreditCard, FiShoppingCart, FiAlertCircle, FiTag } from 'react-icons/fi'
 import { placeOrder, resetOrderSuccess } from '../redux/slices/orderSlice'
-import { formatPrice, calculateShipping, calculateTax } from '../utils/helpers'
+import { resetCart } from '../redux/slices/cartSlice'
+import { formatPrice, calculateTax } from '../utils/helpers'
 import Loader from '../components/common/Loader'
 import api from '../services/api'
 import toast from 'react-hot-toast'
@@ -13,12 +14,21 @@ const Checkout = () => {
   const navigate = useNavigate()
   const { cart } = useSelector((state) => state.cart)
   const { user } = useSelector((state) => state.auth)
-  const { loading, success, currentOrder } = useSelector((state) => state.order)
+  const { loading } = useSelector((state) => state.order)
 
   const [currentStep, setCurrentStep] = useState(1)
   const [paymentMethod, setPaymentMethod] = useState('cod')
+  const [orderPlaced, setOrderPlaced] = useState(false)
   const [formErrors, setFormErrors] = useState({})
+  const [addresses, setAddresses] = useState([])
+  const [selectedAddressId, setSelectedAddressId] = useState('')
+  const [addressLabel, setAddressLabel] = useState('Home')
+  const [saveAddress, setSaveAddress] = useState(false)
+  const [couponCode, setCouponCode] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState(null)
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
   const [shipping, setShipping] = useState({ 
+    recipientName: user?.name || '',
     street: '', 
     city: '', 
     state: '', 
@@ -28,24 +38,45 @@ const Checkout = () => {
   })
 
   const subtotal = cart?.totalPrice || 0
-  const shippingCost = calculateShipping(subtotal)
-  const tax = calculateTax(subtotal)
-  const total = subtotal + shippingCost + tax
+  const discountAmount = appliedCoupon?.discountAmount || 0
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount)
+  const shippingCost = discountedSubtotal > 999 ? 0 : 99
+  const tax = calculateTax(discountedSubtotal)
+  const total = discountedSubtotal + shippingCost + tax
+
+  useEffect(() => {
+    api.get('/addresses')
+      .then(({ data }) => {
+        setAddresses(data.addresses)
+        const preferred = data.addresses.find((address) => address.isDefault) || data.addresses[0]
+        if (preferred) {
+          setSelectedAddressId(preferred._id)
+          setAddressLabel(preferred.label)
+          setShipping({
+            recipientName: preferred.recipientName,
+            street: preferred.street,
+            city: preferred.city,
+            state: preferred.state,
+            zip: preferred.zip,
+            country: preferred.country,
+            phone: preferred.phone,
+          })
+        }
+      })
+      .catch((error) => {
+        toast.error(error.response?.data?.message || 'Could not load saved addresses.')
+      })
+  }, [])
 
   useEffect(() => { 
-    if (success && currentOrder) { 
-      navigate(`/orders/${currentOrder._id}`)
-      dispatch(resetOrderSuccess()) 
-    }
-  }, [success, currentOrder, navigate, dispatch])
-
-  useEffect(() => { 
-    if (!cart?.items?.length) navigate('/cart') 
-  }, [cart, navigate])
+    if (!cart?.items?.length && !orderPlaced) navigate('/cart')
+  }, [cart, navigate, orderPlaced])
 
   const validateShippingForm = () => {
     const errors = {}
     
+    if (!shipping.recipientName.trim()) errors.recipientName = 'Recipient name is required'
+    if (shipping.recipientName.trim().length > 80) errors.recipientName = 'Recipient name must be 80 characters or less'
     if (!shipping.street.trim()) errors.street = 'Street address is required'
     if (!shipping.city.trim()) errors.city = 'City is required'
     if (!shipping.state.trim()) errors.state = 'State is required'
@@ -68,67 +99,144 @@ const Checkout = () => {
     }
   }
 
+  const selectAddress = (addressId) => {
+    setSelectedAddressId(addressId)
+    const address = addresses.find((item) => item._id === addressId)
+    if (!address) {
+      setAddressLabel('Home')
+      setShipping({
+        recipientName: user?.name || '',
+        street: '',
+        city: '',
+        state: '',
+        zip: '',
+        country: 'India',
+        phone: user?.phone || '',
+      })
+      return
+    }
+    setAddressLabel(address.label)
+    setShipping({
+      recipientName: address.recipientName,
+      street: address.street,
+      city: address.city,
+      state: address.state,
+      zip: address.zip,
+      country: address.country,
+      phone: address.phone,
+    })
+  }
+
+  const persistAddress = async () => {
+    if (!saveAddress) return true
+    const addressData = {
+      ...shipping,
+      label: addressLabel.trim() || 'Home',
+      isDefault: addresses.length === 0,
+    }
+
+    try {
+      const { data } = selectedAddressId
+        ? await api.put(`/addresses/${selectedAddressId}`, addressData)
+        : await api.post('/addresses', addressData)
+      setAddresses((current) => [
+        data.address,
+        ...current.filter((address) => address._id !== data.address._id),
+      ])
+      setSelectedAddressId(data.address._id)
+      return true
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not save your address.')
+      return false
+    }
+  }
+
+  const applyCoupon = async () => {
+    setValidatingCoupon(true)
+    try {
+      const { data } = await api.post('/coupons/validate', { code: couponCode })
+      setAppliedCoupon(data)
+      setCouponCode(data.coupon.code)
+      toast.success('Coupon applied.')
+    } catch (error) {
+      setAppliedCoupon(null)
+      toast.error(error.response?.data?.message || 'Could not apply this coupon.')
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }
+
   const handlePlaceOrder = async () => {
     if (!shipping.street || !shipping.city) {
       toast.error('Please complete shipping address')
       return
     }
+    if (!(await persistAddress())) return
+    const shippingAddress = { ...shipping, recipientName: shipping.recipientName || user?.name || '' }
+    const orderRequest = {
+      shippingAddress,
+      couponCode: appliedCoupon?.coupon.code,
+    }
 
     if (paymentMethod === 'cod') {
-      dispatch(placeOrder({ 
-        orderItems: cart.items.map(i => ({ 
-          product: i.product._id || i.product, 
-          name: i.name, 
-          image: i.image, 
-          price: i.price, 
-          quantity: i.quantity 
-        })), 
-        shippingAddress: shipping, 
-        paymentInfo: { method: 'cod', status: 'pending' }, 
-        itemsPrice: subtotal, 
-        taxPrice: tax, 
-        shippingPrice: shippingCost, 
-        totalPrice: total 
-      }))
-      toast.success('Order placed successfully!')
+      try {
+        const order = await dispatch(placeOrder(orderRequest)).unwrap()
+        setOrderPlaced(true)
+        dispatch(resetCart())
+        dispatch(resetOrderSuccess())
+        navigate(`/orders/${order._id}`)
+      } catch {
+        return
+      }
     } else if (paymentMethod === 'razorpay') {
       try {
-        const { data } = await api.post('/orders/razorpay', { amount: total * 100 })
+        if (!window.Razorpay) {
+          toast.error('Online payment could not be loaded. Please try again or choose Cash on Delivery.')
+          return
+        }
+        const { data } = await api.post('/orders/razorpay', orderRequest)
+        let verificationStarted = false
+        let paymentFailed = false
+        const cancelPaymentOrder = async () => {
+          try {
+            await api.post('/orders/razorpay/cancel', { razorpay_order_id: data.razorpayOrder.id })
+          } catch (error) {
+            toast.error(error.response?.data?.message || 'Could not release the pending payment order.')
+          }
+        }
         const options = {
           key: data.key,
-          amount: data.order.amount,
+          amount: data.razorpayOrder.amount,
           currency: 'INR',
-          order_id: data.order.id,
-          handler: async (res) => {
+          order_id: data.razorpayOrder.id,
+          handler: async (paymentResponse) => {
+            verificationStarted = true
             try {
-              await api.post('/orders/razorpay/verify', res)
-              dispatch(placeOrder({ 
-                orderItems: cart.items.map(i => ({ 
-                  product: i.product._id || i.product, 
-                  name: i.name, 
-                  image: i.image, 
-                  price: i.price, 
-                  quantity: i.quantity 
-                })), 
-                shippingAddress: shipping, 
-                paymentInfo: { id: res.razorpay_payment_id, status: 'paid', method: 'razorpay' }, 
-                itemsPrice: subtotal, 
-                taxPrice: tax, 
-                shippingPrice: shippingCost, 
-                totalPrice: total 
-              }))
-              toast.success('Payment successful! Order placed.')
-            } catch (err) {
-              toast.error('Payment verification failed')
+              const { data: verification } = await api.post('/orders/razorpay/verify', paymentResponse)
+              setOrderPlaced(true)
+              dispatch(resetCart())
+              navigate(`/orders/${verification.order._id}`)
+            } catch (error) {
+              toast.error(error.response?.data?.message || 'Payment verification failed.')
             }
           },
-          prefill: { name: user.name, email: user.email, contact: shipping.phone },
+          modal: {
+            ondismiss: () => {
+              if (!verificationStarted && !paymentFailed) cancelPaymentOrder()
+            },
+          },
+          prefill: { name: user?.name, email: user?.email, contact: shipping.phone },
           theme: { color: '#6366f1' }
         }
         const rzp = new window.Razorpay(options)
+        rzp.on('payment.failed', () => {
+          paymentFailed = true
+          cancelPaymentOrder()
+          toast.error('Payment failed. Your order has not been paid.')
+        })
         rzp.open()
-      } catch (err) { 
-        toast.error('Payment initialization failed')
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Payment initialization failed.')
       }
     }
   }
@@ -190,6 +298,24 @@ const Checkout = () => {
                 <h2 className="text-2xl font-bold text-white flex items-center gap-2">
                   <FiMapPin size={24} /> Shipping Address
                 </h2>
+              </div>
+
+              {addresses.length > 0 && (
+                <div>
+                  <label className="input-label">Saved address</label>
+                  <select value={selectedAddressId} onChange={(event) => selectAddress(event.target.value)} className="input-field">
+                    <option value="">Enter a new address</option>
+                    {addresses.map((address) => (
+                      <option key={address._id} value={address._id}>{address.label} · {address.street}, {address.city}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="input-label">Recipient name *</label>
+                <input type="text" value={shipping.recipientName} onChange={(event) => setShipping({ ...shipping, recipientName: event.target.value })} className="input-field" maxLength="80" />
+                {formErrors.recipientName && <p className="text-red-400 text-xs mt-1">{formErrors.recipientName}</p>}
               </div>
 
               {/* Street Address */}
@@ -292,6 +418,15 @@ const Checkout = () => {
                     </p>
                   )}
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="input-label">Address label</label>
+                <input type="text" value={addressLabel} onChange={(event) => setAddressLabel(event.target.value)} className="input-field" maxLength="40" placeholder="Home, Work, etc." />
+                <label className="flex items-center gap-2 text-sm text-slate-300">
+                  <input type="checkbox" checked={saveAddress} onChange={(event) => setSaveAddress(event.target.checked)} />
+                  Save this address to my account
+                </label>
               </div>
 
               <button 
@@ -404,11 +539,35 @@ const Checkout = () => {
               ))}
             </div>
 
+            <div className="mb-6">
+              <label className="input-label flex items-center gap-2"><FiTag /> Coupon code</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponCode}
+                  onChange={(event) => { setCouponCode(event.target.value.toUpperCase()); setAppliedCoupon(null) }}
+                  className="input-field min-w-0"
+                  placeholder="Enter code"
+                  maxLength="30"
+                  disabled={Boolean(appliedCoupon)}
+                />
+                {appliedCoupon ? (
+                  <button type="button" className="btn-secondary px-3" onClick={() => { setAppliedCoupon(null); setCouponCode('') }}>Remove</button>
+                ) : (
+                  <button type="button" className="btn-secondary px-3" onClick={applyCoupon} disabled={validatingCoupon || !couponCode.trim()}>
+                    {validatingCoupon ? 'Checking…' : 'Apply'}
+                  </button>
+                )}
+              </div>
+              {appliedCoupon && <p className="text-emerald-400 text-xs mt-2">{appliedCoupon.coupon.code} applied</p>}
+            </div>
+
             <div className="space-y-3 text-sm mb-6 pb-6 border-b border-white/10">
               <div className="flex justify-between text-slate-400">
                 <span>Subtotal</span>
                 <span className="text-white font-semibold">{formatPrice(subtotal)}</span>
               </div>
+              {discountAmount > 0 && <div className="flex justify-between text-emerald-400"><span>Coupon discount</span><span>-{formatPrice(discountAmount)}</span></div>}
               <div className="flex justify-between text-slate-400">
                 <span>Shipping</span>
                 <span className={`font-semibold ${shippingCost === 0 ? 'text-green-400' : 'text-white'}`}>

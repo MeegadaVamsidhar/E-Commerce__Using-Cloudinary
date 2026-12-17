@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { Toaster } from 'react-hot-toast'
+import toast, { Toaster } from 'react-hot-toast'
 
 import { loadUser } from './redux/slices/authSlice'
 import { fetchCart } from './redux/slices/cartSlice'
@@ -16,6 +16,8 @@ import PrivateRoute from './components/common/PrivateRoute'
 import AdminRoute from './components/common/AdminRoute'
 import SellerRoute from './components/common/SellerRoute'
 import ErrorBoundary from './components/common/ErrorBoundary'
+import AuthRedirect from './components/common/AuthRedirect'
+import { COMPARE_STORAGE_KEY } from './redux/slices/compareSlice'
 
 // Lazy-loaded Pages for code-splitting
 const Home = lazy(() => import('./pages/Home'))
@@ -23,10 +25,14 @@ const Products = lazy(() => import('./pages/Products'))
 const ProductDetail = lazy(() => import('./pages/ProductDetail'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const Cart = lazy(() => import('./pages/Cart'))
 const Wishlist = lazy(() => import('./pages/Wishlist'))
 const Checkout = lazy(() => import('./pages/Checkout'))
+const Compare = lazy(() => import('./pages/Compare'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const AccountSettings = lazy(() => import('./pages/AccountSettings'))
 const OrderDetail = lazy(() => import('./pages/OrderDetail'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const BecomeSeller = lazy(() => import('./pages/BecomeSeller'))
@@ -41,6 +47,7 @@ const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'))
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'))
 const AdminSellers = lazy(() => import('./pages/admin/AdminSellers'))
 const AdminNotifications = lazy(() => import('./pages/admin/AdminNotifications'))
+const AdminCatalog = lazy(() => import('./pages/admin/AdminCatalog'))
 
 // Page Loader Component
 const PageLoader = () => (
@@ -51,29 +58,34 @@ const PageLoader = () => (
 
 function App() {
   const dispatch = useDispatch()
-  const { isAuthenticated } = useSelector((state) => state.auth)
+  const { isAuthenticated, user } = useSelector((state) => state.auth)
+  const compareIds = useSelector((state) => state.compare.ids)
 
-  // Load user from token on app mount
   useEffect(() => {
-    const token = localStorage.getItem('token')
-    if (token) {
-      dispatch(loadUser())
-    }
+    dispatch(loadUser())
   }, [dispatch])
 
   // Fetch cart and wishlist when authenticated
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && user) {
       dispatch(fetchCart())
       dispatch(fetchWishlist())
     }
-  }, [isAuthenticated, dispatch])
+  }, [isAuthenticated, user, dispatch])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds))
+    } catch {
+      toast.error('Could not save your comparison list on this device.')
+    }
+  }, [compareIds])
 
   return (
     <Router>
       <ScrollToTop />
       <ErrorBoundary>
-        <div className="min-h-screen flex flex-col bg-[#0a0820]">
+        <div className="min-h-screen flex flex-col bg-[#0c0e0d]">
           <Navbar />
           <main className="flex-grow">
             <Suspense fallback={<PageLoader />}>
@@ -82,14 +94,19 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/products" element={<Products />} />
               <Route path="/products/:id" element={<ProductDetail />} />
+              <Route path="/compare" element={<Compare />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/auth-redirect" element={<AuthRedirect />} />
               <Route path="/cart" element={<Cart />} />
 
               {/* Protected User Routes */}
               <Route path="/wishlist" element={<PrivateRoute><Wishlist /></PrivateRoute>} />
               <Route path="/checkout" element={<PrivateRoute><Checkout /></PrivateRoute>} />
               <Route path="/dashboard" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
+              <Route path="/account" element={<PrivateRoute><AccountSettings /></PrivateRoute>} />
               <Route path="/orders/:id" element={<PrivateRoute><OrderDetail /></PrivateRoute>} />
 
               {/* Admin Routes */}
@@ -99,8 +116,9 @@ function App() {
               <Route path="/admin/products/:id/edit" element={<AdminRoute><AdminProductForm /></AdminRoute>} />
               <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
               <Route path="/admin/users" element={<AdminRoute><AdminUsers /></AdminRoute>} />
-              <Route path="/admin/sellers" element={<AdminRoute><AdminSellers /></AdminRoute>} />
-              <Route path="/admin/notifications" element={<AdminRoute><AdminNotifications /></AdminRoute>} />
+              <Route path="/admin/sellers" element={<AdminRoute ownerOnly><AdminSellers /></AdminRoute>} />
+              <Route path="/admin/notifications" element={<AdminRoute ownerOnly><AdminNotifications /></AdminRoute>} />
+              <Route path="/admin/catalog" element={<AdminRoute><AdminCatalog /></AdminRoute>} />
 
               {/* 404 Page */}
               <Route path="*" element={<NotFound />} />

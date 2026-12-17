@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { FiUser, FiPackage, FiHeart, FiLogOut, FiEdit2, FiChevronRight, FiMail, FiCalendar, FiShoppingBag, FiClock } from 'react-icons/fi'
 import { fetchUserOrders } from '../redux/slices/orderSlice'
-import { updateProfile, logout } from '../redux/slices/authSlice'
+import { logout, updateProfile } from '../redux/slices/authSlice'
 import { formatPrice, formatDate, getOrderStatusClass } from '../utils/helpers'
 import Loader from '../components/common/Loader'
 import ProductCard from '../components/product/ProductCard'
@@ -20,18 +20,20 @@ const Dashboard = () => {
 
   const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState(user?.name || '')
-  const [email, setEmail] = useState(user?.email || '')
 
   useEffect(() => { if (currentTab === 'orders') dispatch(fetchUserOrders()) }, [dispatch, currentTab])
-  useEffect(() => { if (user) { setName(user.name); setEmail(user.email) } }, [user])
+  useEffect(() => { if (user) setName(user.name) }, [user])
 
   const handleUpdate = (e) => {
     e.preventDefault()
-    dispatch(updateProfile({ name, email }))
+    dispatch(updateProfile({ name }))
     setIsEditing(false)
-    toast.success('Profile updated!')
   }
 
+  const handleLogout = () => {
+    dispatch(logout())
+    toast.success('Signed out successfully.')
+  }
   const TABS = [
     { id: 'profile', label: 'Profile', icon: <FiUser size={18} />, desc: 'Account settings' },
     { id: 'orders', label: 'My Orders', icon: <FiPackage size={18} />, desc: `${orders.length} orders` },
@@ -90,13 +92,13 @@ const Dashboard = () => {
           </nav>
 
           <button 
-            onClick={() => { dispatch(logout()); toast.success('Logged out') }} 
+            onClick={handleLogout}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-rose-400 hover:bg-rose-500/10 transition-colors"
           >
             <FiLogOut size={18} /> Logout
           </button>
 
-          {!user?.isSeller && user?.role !== 'admin' && (
+          {!user?.isSeller && !['admin', 'sales_admin'].includes(user?.role) && (
             <Link to="/become-seller" className="block mt-4 p-4 rounded-xl text-center transition-all hover:-translate-y-1" style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.2), rgba(168,85,247,0.2))', border: '1px solid rgba(99,102,241,0.3)' }}>
               <p className="text-white font-bold text-sm mb-1">🏪 Become a Seller</p>
               <p className="text-slate-400 text-xs">Start selling your products</p>
@@ -121,9 +123,14 @@ const Dashboard = () => {
                   <p className="text-slate-400 text-sm mt-1">Manage your personal information</p>
                 </div>
                 {!isEditing && (
-                  <button onClick={() => setIsEditing(true)} className="btn-secondary px-4 py-2 text-xs flex items-center gap-2">
-                    <FiEdit2 size={12} /> Edit Profile
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <Link to="/account" className="btn-secondary px-4 py-2 text-xs flex items-center gap-2">
+                      Manage Sign-In
+                    </Link>
+                    <button onClick={() => setIsEditing(true)} className="btn-secondary px-4 py-2 text-xs flex items-center gap-2">
+                      <FiEdit2 size={12} /> Edit Profile
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -154,13 +161,12 @@ const Dashboard = () => {
                     <label className="input-label">Full Name</label>
                     <input type="text" value={name} onChange={e => setName(e.target.value)} className="input-field" />
                   </div>
-                  <div>
-                    <label className="input-label">Email Address</label>
-                    <input type="email" value={email} onChange={e => setEmail(e.target.value)} className="input-field" />
-                  </div>
+                  <p className="text-slate-400 text-sm">
+                  Manage your password from Account Settings. Email changes are not currently supported.
+                  </p>
                   <div className="flex gap-3 pt-2">
                     <button type="submit" className="btn-primary px-8">Save Changes</button>
-                    <button type="button" onClick={() => { setIsEditing(false); setName(user?.name || ''); setEmail(user?.email || '') }} className="btn-secondary px-8">Cancel</button>
+                    <button type="button" onClick={() => { setIsEditing(false); setName(user?.name || '') }} className="btn-secondary px-8">Cancel</button>
                   </div>
                 </form>
               )}

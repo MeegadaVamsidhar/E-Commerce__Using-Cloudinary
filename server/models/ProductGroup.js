@@ -12,14 +12,22 @@ const videoSchema = new mongoose.Schema({
   duration: Number,
 }, { _id: false });
 
+const specificationSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  value: { type: String, required: true, trim: true },
+}, { _id: false });
+
 const productGroupSchema = new mongoose.Schema(
   {
+    seedKey: { type: String, unique: true, sparse: true, trim: true },
     name: { type: String, required: true, index: true, trim: true },
-    description: { type: String, required: true },
+    description: { type: String, required: true, trim: true },
     category: { type: String, required: true, index: true },
     brand: { type: String, trim: true },
     images: [mediaSchema],
     videos: [videoSchema],
+    specifications: [specificationSchema],
+    tags: [{ type: String, trim: true, lowercase: true }],
     isFeatured: { type: Boolean, default: false, index: true },
     sellerCount: { type: Number, default: 0 },
     lowestPrice: { type: Number, default: 0 },

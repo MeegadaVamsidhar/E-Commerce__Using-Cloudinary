@@ -3,6 +3,12 @@ const ProductGroup = require('../models/ProductGroup');
 const Order = require('../models/Order');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const { isMasterAdmin } = require('../config/authorization');
+const {
+  removedMedia,
+  isValidMediaList,
+  deleteUnreferencedMedia,
+} = require('../utils/cloudinaryMedia');
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -214,7 +220,29 @@ exports.getAdminStats = async (request, response, next) => {
 
 exports.getAdminProducts = async (request, response, next) => {
   try {
-    const products = await ProductGroup.find().sort('-createdAt');
+    const groups = await ProductGroup.find().sort('-createdAt').lean();
+    const groupIds = groups.map((group) => group._id);
+    const listings = await Product.find({ productGroup: { $in: groupIds } }).sort({ price: 1 }).lean();
+    const listingsByGroup = new Map();
+    for (const listing of listings) {
+      const key = listing.productGroup.toString();
+      const current = listingsByGroup.get(key) || [];
+      current.push(listing);
+      listingsByGroup.set(key, current);
+    }
+
+    const products = groups.map((group) => {
+      const offers = listingsByGroup.get(group._id.toString()) || [];
+      const adminOffer = offers.find((offer) => offer.seller.toString() === request.user._id.toString());
+      return {
+        ...group,
+        price: adminOffer?.price ?? group.lowestPrice,
+        originalPrice: adminOffer?.originalPrice,
+        stock: adminOffer?.stock ?? offers.reduce((total, offer) => total + offer.stock, 0),
+        ratings: group.avgRating,
+        numReviews: group.totalReviews,
+      };
+    });
     response.json({ products });
   } catch (error) {
     next(error);
@@ -230,11 +258,20 @@ exports.createAdminProduct = async (request, response, next) => {
       brand,
       images,
       videos,
+      specifications,
+      tags,
       price,
       originalPrice,
       stock,
       isFeatured,
     } = request.body;
+
+    if (
+      (images !== undefined && !isValidMediaList(images, 5)) ||
+      (videos !== undefined && !isValidMediaList(videos, 3))
+    ) {
+      return response.status(400).json({ message: 'Product media is invalid.' });
+    }
 
     const productGroup = await ProductGroup.create({
       name,
@@ -243,6 +280,8 @@ exports.createAdminProduct = async (request, response, next) => {
       brand,
       images: images || [],
       videos: videos || [],
+      specifications: specifications || [],
+      tags: tags || [],
       isFeatured,
     });
 
@@ -271,15 +310,79 @@ exports.createAdminProduct = async (request, response, next) => {
 
 exports.updateAdminProduct = async (request, response, next) => {
   try {
+    const previousGroup = await ProductGroup.findById(request.params.id);
+    if (!previousGroup) return response.status(404).json({ message: 'Product not found' });
+    if (
+      (request.body.images !== undefined && !isValidMediaList(request.body.images, 5)) ||
+      (request.body.videos !== undefined && !isValidMediaList(request.body.videos, 3))
+    ) {
+      return response.status(400).json({ message: 'Product media is invalid.' });
+    }
+
+    const groupFields = [
+      'name',
+      'description',
+      'category',
+      'brand',
+      'images',
+      'videos',
+      'specifications',
+      'tags',
+      'isFeatured',
+    ];
+    const groupUpdates = {};
+    for (const field of groupFields) {
+      if (request.body[field] !== undefined) groupUpdates[field] = request.body[field];
+    }
+    const mediaToRemove = [
+      ...(request.body.images !== undefined
+        ? removedMedia(previousGroup.images, request.body.images, 'image')
+        : []),
+      ...(request.body.videos !== undefined
+        ? removedMedia(previousGroup.videos, request.body.videos, 'video')
+        : []),
+    ];
+
     const updatedGroup = await ProductGroup.findByIdAndUpdate(
       request.params.id,
-      request.body,
-      { new: true }
+      { $set: groupUpdates },
+      { new: true, runValidators: true }
     );
+    if (!updatedGroup) return response.status(404).json({ message: 'Product not found' });
 
-    if (request.body.stock && request.body.stock > 0) {
+    const listingFields = ['price', 'originalPrice', 'stock'];
+    const listingUpdates = {};
+    for (const field of listingFields) {
+      if (request.body[field] !== undefined) listingUpdates[field] = request.body[field];
+    }
+
+    let listing = await Product.findOne({
+      productGroup: updatedGroup._id,
+      seller: request.user._id,
+    });
+    if (Object.keys(listingUpdates).length > 0) {
+      if (!listing) {
+        listing = await Product.create({
+          productGroup: updatedGroup._id,
+          name: updatedGroup.name,
+          category: updatedGroup.category,
+          brand: updatedGroup.brand,
+          price: listingUpdates.price ?? updatedGroup.lowestPrice ?? 0,
+          originalPrice: listingUpdates.originalPrice,
+          stock: listingUpdates.stock ?? 0,
+          seller: request.user._id,
+          approvalStatus: 'approved',
+        });
+      } else {
+        Object.assign(listing, listingUpdates);
+        await listing.save();
+      }
+      await updateGroupStats(updatedGroup._id);
+    }
+
+    if (listingUpdates.stock > 0 && listing) {
       const pendingNotifications = await Notification.find({
-        product: request.params.id,
+        product: listing._id,
         notified: false,
       }).populate('user', 'email name');
 
@@ -290,7 +393,18 @@ exports.updateAdminProduct = async (request, response, next) => {
       }
     }
 
-    response.json({ product: updatedGroup });
+    await deleteUnreferencedMedia(mediaToRemove);
+
+    response.json({
+      product: {
+        ...updatedGroup.toObject(),
+        price: listing?.price ?? updatedGroup.lowestPrice,
+        originalPrice: listing?.originalPrice,
+        stock: listing?.stock ?? 0,
+        ratings: updatedGroup.avgRating,
+        numReviews: updatedGroup.totalReviews,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -298,8 +412,15 @@ exports.updateAdminProduct = async (request, response, next) => {
 
 exports.deleteAdminProduct = async (request, response, next) => {
   try {
+    const productGroup = await ProductGroup.findById(request.params.id);
+    if (!productGroup) return response.status(404).json({ message: 'Product not found' });
+
     await Product.deleteMany({ productGroup: request.params.id });
     await ProductGroup.findByIdAndDelete(request.params.id);
+    await deleteUnreferencedMedia([
+      ...removedMedia(productGroup.images, [], 'image'),
+      ...removedMedia(productGroup.videos, [], 'video'),
+    ]);
     response.json({ message: 'Product deleted successfully' });
   } catch (error) {
     next(error);
@@ -334,7 +455,7 @@ exports.updateAdminOrder = async (request, response, next) => {
     }
 
     order.orderStatus = request.body.status;
-    if (request.body.status === 'Delivered') {
+    if (request.body.status === 'Delivered' && !order.deliveredAt) {
       order.deliveredAt = Date.now();
     }
 
@@ -349,8 +470,67 @@ exports.updateAdminOrder = async (request, response, next) => {
 
 exports.getAdminUsers = async (request, response, next) => {
   try {
-    const users = await User.find().select('-password').sort('-createdAt');
-    response.json({ users });
+    const filter = request.user.role === 'sales_admin' ? { role: 'user' } : {};
+    const users = await User.find(filter)
+      .select('_id name email role avatar isSeller createdAt sellerInfo.storeName sellerInfo.status adminRequestStatus')
+      .sort('-createdAt');
+    const usersWithOwnerFlag = users.map((user) => ({
+      ...user.toObject(),
+      isMasterAdmin: isMasterAdmin(user),
+    }));
+    response.json({ users: usersWithOwnerFlag });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getAdminRequests = async (request, response, next) => {
+  try {
+    const requests = await User.find({ adminRequestStatus: 'pending' })
+      .select('-password')
+      .sort('adminRequestedAt');
+    response.json({ requests });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.approveAdminRequest = async (request, response, next) => {
+  try {
+    const user = await User.findOne({
+      _id: request.params.id,
+      adminRequestStatus: 'pending',
+    });
+    if (!user) {
+      return response.status(404).json({ message: 'Pending admin request not found' });
+    }
+
+    user.role = 'sales_admin';
+    user.adminRequestStatus = 'approved';
+    user.adminReviewedAt = new Date();
+    await user.save();
+
+    response.json({ message: 'Admin request approved', user });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.rejectAdminRequest = async (request, response, next) => {
+  try {
+    const user = await User.findOne({
+      _id: request.params.id,
+      adminRequestStatus: 'pending',
+    });
+    if (!user) {
+      return response.status(404).json({ message: 'Pending admin request not found' });
+    }
+
+    user.adminRequestStatus = 'rejected';
+    user.adminReviewedAt = new Date();
+    await user.save();
+
+    response.json({ message: 'Admin request rejected', user });
   } catch (error) {
     next(error);
   }

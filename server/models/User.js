@@ -39,12 +39,32 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
-    password: { type: String, required: true, minlength: 6 },
+    password: { type: String, minlength: 6 },
+    clerkUserId: { type: String, unique: true, sparse: true },
+    googleId: { type: String, unique: true, sparse: true },
+    authVersion: { type: Number, default: 0, min: 0 },
+    passwordResetTokenHash: String,
+    passwordResetExpiresAt: Date,
+    emailOtpHash: String,
+    emailOtpPurpose: {
+      type: String,
+      enum: ['signin', 'mfa', 'enable_mfa', 'disable_mfa'],
+    },
+    emailOtpExpiresAt: Date,
+    emailOtpAttempts: { type: Number, default: 0, min: 0 },
+    emailMfaEnabled: { type: Boolean, default: false },
     role: {
       type: String,
-      enum: ['user', 'admin', 'seller'],
+      enum: ['user', 'admin', 'sales_admin', 'seller'],
       default: 'user',
     },
+    adminRequestStatus: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
+    adminRequestedAt: Date,
+    adminReviewedAt: Date,
     avatar: avatarSchema,
     phone: String,
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
@@ -73,6 +93,14 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 userSchema.methods.toJSON = function () {
   const userObject = this.toObject();
   delete userObject.password;
+  delete userObject.googleId;
+  delete userObject.authVersion;
+  delete userObject.passwordResetTokenHash;
+  delete userObject.passwordResetExpiresAt;
+  delete userObject.emailOtpHash;
+  delete userObject.emailOtpPurpose;
+  delete userObject.emailOtpExpiresAt;
+  delete userObject.emailOtpAttempts;
   return userObject;
 };
 

@@ -3,21 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { FiArrowLeft, FiSave } from 'react-icons/fi';
 import { createProduct, updateProduct, fetchAdminProducts } from '../../redux/slices/adminSlice';
+import { fetchCategories } from '../../redux/slices/productSlice';
 import FileUpload from '../../components/common/FileUpload';
 import toast from 'react-hot-toast';
-
-const CATEGORIES = [
-  'Electronics',
-  'Fashion',
-  'Home & Living',
-  'Beauty',
-  'Sports',
-  'Books',
-  'Toys',
-  'Grocery',
-  'Automotive',
-  'Other',
-];
 
 const DARK_BG = { background: '#0a0820' };
 
@@ -31,6 +19,7 @@ const INITIAL_FORM_STATE = {
   stock: '',
   isFeatured: false,
   tags: '',
+  specificationsText: '',
   images: [],
   videos: [],
 };
@@ -41,8 +30,13 @@ const AdminProductForm = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { products, loading } = useSelector((state) => state.admin);
+  const { categories } = useSelector((state) => state.product);
 
   const [form, setForm] = useState(INITIAL_FORM_STATE);
+
+  useEffect(() => {
+    if (categories.length === 0) dispatch(fetchCategories());
+  }, [categories.length, dispatch]);
 
   useEffect(() => {
     if (isEditing) {
@@ -59,12 +53,23 @@ const AdminProductForm = () => {
           stock: existingProduct.stock,
           isFeatured: existingProduct.isFeatured,
           tags: existingProduct.tags?.join(', ') || '',
+          specificationsText: existingProduct.specifications?.map((spec) => `${spec.name}: ${spec.value}`).join('\n') || '',
           images: existingProduct.images || [],
           videos: existingProduct.videos || [],
         });
       }
     }
   }, [id, products, dispatch, isEditing]);
+
+  useEffect(() => {
+    if (
+      !isEditing &&
+      categories.length > 0 &&
+      !categories.some((category) => category.name === form.category)
+    ) {
+      setForm((previous) => ({ ...previous, category: categories[0].name }));
+    }
+  }, [categories, form.category, isEditing]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -115,7 +120,17 @@ const AdminProductForm = () => {
         .split(',')
         .map((tag) => tag.trim())
         .filter(Boolean),
+      specifications: form.specificationsText
+        .split('\n')
+        .map((line) => {
+          const separator = line.indexOf(':');
+          return separator < 1
+            ? null
+            : { name: line.slice(0, separator).trim(), value: line.slice(separator + 1).trim() };
+        })
+        .filter((specification) => specification?.name && specification.value),
     };
+    delete productData.specificationsText;
 
     if (isEditing) {
       await dispatch(updateProduct({ id, data: productData }));
@@ -139,7 +154,7 @@ const AdminProductForm = () => {
         <PageHeader isEditing={isEditing} onBack={() => navigate('/admin/products')} />
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <BasicInfoSection form={form} onChange={handleChange} CATEGORIES={CATEGORIES} />
+          <BasicInfoSection form={form} onChange={handleChange} categories={categories} />
           <PricingSection form={form} onChange={handleChange} discountPercent={discountPercent} />
           <ImagesSection
             images={form.images}
@@ -178,7 +193,7 @@ function PageHeader({ isEditing, onBack }) {
   );
 }
 
-function BasicInfoSection({ form, onChange, CATEGORIES }) {
+function BasicInfoSection({ form, onChange, categories }) {
   return (
     <div className="glass-card p-6 space-y-4">
       <h2 className="text-white font-semibold mb-2">Basic Information</h2>
@@ -214,9 +229,9 @@ function BasicInfoSection({ form, onChange, CATEGORIES }) {
             onChange={onChange}
             className="input-field"
           >
-            {CATEGORIES.map((category) => (
-              <option key={category} value={category} style={DARK_BG}>
-                {category}
+            {categories.map((category) => (
+              <option key={category._id || category.slug} value={category.name} style={DARK_BG}>
+                {category.name}
               </option>
             ))}
           </select>
@@ -240,6 +255,17 @@ function BasicInfoSection({ form, onChange, CATEGORIES }) {
           onChange={onChange}
           placeholder="e.g. laptop, macbook, apple, pro"
           className="input-field"
+        />
+      </FormField>
+
+      <FormField label="Specifications (one “name: value” per line)">
+        <textarea
+          name="specificationsText"
+          value={form.specificationsText}
+          onChange={onChange}
+          rows={4}
+          placeholder={'Display: 6.1 inch OLED\nBattery: 5000 mAh'}
+          className="input-field resize-none"
         />
       </FormField>
 

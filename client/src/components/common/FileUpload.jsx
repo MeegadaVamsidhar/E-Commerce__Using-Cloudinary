@@ -1,11 +1,13 @@
 import { useState, useRef } from 'react'
 import { FiUpload, FiX, FiImage, FiVideo, FiCheck } from 'react-icons/fi'
 import { uploadImage, uploadMultipleImages, uploadVideo } from '../../services/uploadService'
+import CloudinaryMediaPicker from './CloudinaryMediaPicker'
 import toast from 'react-hot-toast'
 
-const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, existingFiles = [], onRemoveFile }) => {
+const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, onUploadingChange, existingFiles = [], onRemoveFile }) => {
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState({})
+  const [pickerOpen, setPickerOpen] = useState(false)
   const fileInputRef = useRef(null)
 
   const isVideo = type === 'video'
@@ -28,6 +30,7 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, existin
     }
 
     setUploading(true)
+    onUploadingChange?.(true)
     const progress = {}
     files.forEach((_, i) => { progress[i] = 0 })
     setUploadProgress(progress)
@@ -35,12 +38,22 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, existin
     try {
       const formData = new FormData()
       if (multiple) {
-        files.forEach(file => formData.append(isVideo ? 'videos' : 'images', file))
-        const { data } = isVideo
-          ? await uploadVideo(formData)
-          : await uploadMultipleImages(formData)
-        const uploaded = isVideo ? [data] : data.images
-        onFilesUploaded?.(uploaded)
+        let uploaded
+        if (isVideo) {
+          uploaded = []
+          for (const file of files) {
+            const videoFormData = new FormData()
+            videoFormData.append('video', file)
+            const { data } = await uploadVideo(videoFormData)
+            uploaded.push(data)
+            onFilesUploaded?.([data])
+          }
+        } else {
+          files.forEach(file => formData.append('images', file))
+          const { data } = await uploadMultipleImages(formData)
+          uploaded = data.images
+          onFilesUploaded?.(uploaded)
+        }
         toast.success(`${uploaded.length} ${isVideo ? 'video(s)' : 'image(s)'} uploaded!`)
       } else {
         formData.append(isVideo ? 'video' : 'image', files[0])
@@ -56,8 +69,13 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, existin
       setUploadProgress({})
     } finally {
       setUploading(false)
+      onUploadingChange?.(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
     }
+  }
+
+  const handleCloudinarySelection = (selectedFiles) => {
+    onFilesUploaded?.(selectedFiles)
   }
 
   return (
@@ -92,46 +110,65 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, existin
 
       {/* Upload area */}
       {canUpload && (
-        <div
-          onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`relative border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
-            uploading
-              ? 'border-primary-500/50 bg-primary-500/5'
-              : 'border-white/20 hover:border-primary-500/50 hover:bg-white/5'
-          }`}
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={accept}
-            multiple={multiple}
-            onChange={handleFileSelect}
-            className="hidden"
-            disabled={uploading}
-          />
-          {uploading ? (
-            <div className="flex flex-col items-center gap-2">
-              <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-              <p className="text-slate-400 text-sm">Uploading...</p>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-2">
-              {isVideo ? <FiVideo size={24} className="text-slate-500" /> : <FiImage size={24} className="text-slate-500" />}
-              <p className="text-slate-400 text-sm">
-                Click to upload {isVideo ? 'video' : 'image'}
-                {multiple && ` (up to ${maxFiles - existingFiles.length} more)`}
-              </p>
-              <p className="text-slate-600 text-xs">
-                {isVideo ? 'MP4, MOV, AVI, WebM (max 100MB)' : 'JPG, PNG, WebP, GIF (max 10MB)'}
-              </p>
-            </div>
+        <>
+          <div
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            className={`relative border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all ${
+              uploading
+                ? 'border-primary-500/50 bg-primary-500/5'
+                : 'border-white/20 hover:border-primary-500/50 hover:bg-white/5'
+            }`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={accept}
+              multiple={multiple}
+              onChange={handleFileSelect}
+              className="hidden"
+              disabled={uploading}
+            />
+            {uploading ? (
+              <div className="flex flex-col items-center gap-2">
+                <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+                <p className="text-slate-400 text-sm">Uploading...</p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2">
+                {isVideo ? <FiVideo size={24} className="text-slate-500" /> : <FiImage size={24} className="text-slate-500" />}
+                <p className="text-slate-400 text-sm">
+                  Click to upload {isVideo ? 'video' : 'image'}
+                  {multiple && ` (up to ${maxFiles - existingFiles.length} more)`}
+                </p>
+                <p className="text-slate-600 text-xs">
+                  {isVideo ? 'MP4, MOV, AVI, WebM (max 100MB)' : 'JPG, PNG, WebP, GIF (max 10MB)'}
+                </p>
+              </div>
+            )}
+          </div>
+          {!isVideo && (
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              disabled={uploading}
+              className="btn-secondary w-full py-2 text-sm disabled:opacity-50"
+            >
+              Choose from Cloudinary
+            </button>
           )}
-        </div>
+        </>
       )}
 
       {!canUpload && (
         <p className="text-slate-500 text-xs text-center">Maximum {maxFiles} {isVideo ? 'videos' : 'images'} reached</p>
       )}
+      <CloudinaryMediaPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onAdd={handleCloudinarySelection}
+        existingFiles={existingFiles}
+        maxSelection={maxFiles}
+      />
     </div>
   )
 }

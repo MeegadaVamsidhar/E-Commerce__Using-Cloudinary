@@ -1,5 +1,8 @@
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const ProductGroup = require('../models/ProductGroup');
+const Category = require('../models/Category');
+const cloudinary = require('../config/cloudinary');
 
 const SORT_STRATEGIES = {
   'price-asc': (a, b) => a.lowestPrice - b.lowestPrice,
@@ -10,12 +13,28 @@ const SORT_STRATEGIES = {
 const DEFAULT_SORT = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
 const ITEMS_PER_PAGE = 12;
 const MAX_PRICE_CAP = 1000000;
+const CLOUDINARY_PRODUCT_PREFIX = 'ecommerce/products/';
+const CLOUDINARY_CACHE_MS = 5 * 60 * 1000;
+
+let cloudinaryProductCache = { expiresAt: 0, assets: [] };
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function buildFilterQuery(params) {
   const { keyword, category, isFeatured, minPrice, maxPrice } = params;
   const query = {};
 
-  if (keyword) query.name = { $regex: keyword, $options: 'i' };
+  if (typeof keyword === 'string' && keyword.trim()) {
+    const search = { $regex: escapeRegex(keyword.trim().slice(0, 100)), $options: 'i' };
+    query.$or = [
+      { name: search },
+      { brand: search },
+      { description: search },
+      { tags: search },
+    ];
+  }
   if (category) query.category = category;
   if (isFeatured === 'true') query.isFeatured = true;
 
@@ -64,10 +83,78 @@ exports.getProducts = async (req, res, next) => {
 
 exports.getCategories = async (req, res, next) => {
   try {
-    const categories = await ProductGroup.distinct('category');
+    let categories = await Category.find({ isActive: true })
+      .select('name slug description banner sortOrder')
+      .sort({ sortOrder: 1, name: 1 })
+      .lean();
+
+    if (categories.length === 0) {
+      const names = await ProductGroup.distinct('category');
+      categories = names.sort().map((name) => ({
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      }));
+    }
+
     res.json({ categories });
   } catch (error) {
     next(error);
+  }
+};
+
+exports.getCloudinaryProductImages = async (req, res, next) => {
+  const configured = [
+    process.env.CLOUDINARY_CLOUD_NAME,
+    process.env.CLOUDINARY_API_KEY,
+    process.env.CLOUDINARY_API_SECRET,
+  ].every(Boolean);
+
+  if (!configured) {
+    return res.status(503).json({ message: 'Cloudinary product images are not configured.' });
+  }
+
+  try {
+    if (cloudinaryProductCache.expiresAt > Date.now()) {
+      return res.json({ assets: cloudinaryProductCache.assets });
+    }
+
+    const resources = [];
+    let nextCursor;
+    do {
+      const result = await cloudinary.api.resources({
+        resource_type: 'image',
+        type: 'upload',
+        prefix: CLOUDINARY_PRODUCT_PREFIX,
+        max_results: 500,
+        next_cursor: nextCursor,
+      });
+      resources.push(...(result.resources || []));
+      nextCursor = result.next_cursor;
+    } while (nextCursor);
+
+    const assets = resources
+      .filter((resource) => resource.public_id && resource.secure_url)
+      .map((resource) => {
+        const fileName = resource.public_id.split('/').pop();
+        const name = fileName
+          .replace(/[-_]+/g, ' ')
+          .replace(/\.[^.]+$/, '')
+          .replace(/\b\w/g, (letter) => letter.toUpperCase());
+        return {
+          publicId: resource.public_id,
+          name,
+          imageUrl: resource.secure_url,
+        };
+      });
+
+    cloudinaryProductCache = {
+      assets,
+      expiresAt: Date.now() + CLOUDINARY_CACHE_MS,
+    };
+
+    return res.json({ assets });
+  } catch (error) {
+    return next(error);
   }
 };
 
@@ -91,6 +178,37 @@ exports.getProduct = async (req, res, next) => {
     };
 
     res.json({ product: productWithSellers });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getRecommendations = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Product ID is invalid.' });
+    }
+    const product = await ProductGroup.findById(req.params.id).select('category');
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found.' });
+    }
+
+    const candidates = await ProductGroup.find({
+      category: product.category,
+      _id: { $ne: product._id },
+    })
+      .sort({ isFeatured: -1, avgRating: -1, totalReviews: -1, createdAt: -1 })
+      .limit(24)
+      .populate({
+        path: 'sellers',
+        match: { approvalStatus: 'approved' },
+        options: { limit: 1 },
+      });
+
+    const recommendations = candidates
+      .filter((candidate) => candidate.sellers?.length > 0)
+      .slice(0, 8);
+    res.json({ products: recommendations });
   } catch (error) {
     next(error);
   }

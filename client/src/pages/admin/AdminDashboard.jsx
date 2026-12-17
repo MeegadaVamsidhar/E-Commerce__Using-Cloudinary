@@ -20,6 +20,8 @@ const TABS = [
 const AdminDashboard = () => {
   const dispatch = useDispatch()
   const { stats, orders, loading } = useSelector((state) => state.admin)
+  const { user } = useSelector((state) => state.auth)
+  const isOwner = user?.isMasterAdmin === true
   const [activeTab, setActiveTab] = useState('overview')
   const [pendingSellers, setPendingSellers] = useState([])
   const [pendingProducts, setPendingProducts] = useState([])
@@ -33,14 +35,15 @@ const AdminDashboard = () => {
   useEffect(() => {
     dispatch(fetchDashboardStats())
     dispatch(fetchAdminOrders({ limit: 5 }))
-    loadPendingItems()
-  }, [dispatch])
+    if (isOwner) loadPendingItems()
+  }, [dispatch, isOwner])
 
   useEffect(() => {
     loadTabData()
   }, [activeTab, salesPeriod])
 
   const loadPendingItems = async () => {
+    if (!isOwner) return
     try {
       const [sellersRes, productsRes] = await Promise.all([getPendingSellers(), getPendingProducts()])
       setPendingSellers(sellersRes.data.sellers)
@@ -113,11 +116,11 @@ const AdminDashboard = () => {
 
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="font-display font-bold text-3xl text-white">Admin Dashboard</h1>
-            <p className="text-slate-400 mt-1">Monitor sales, inventory, delivery & commissions</p>
+            <h1 className="font-display font-bold text-3xl text-white">{isOwner ? 'Owner Dashboard' : 'Sales Dashboard'}</h1>
+            <p className="text-slate-400 mt-1">Manage orders, products, and customer activity</p>
           </div>
           <div className="flex items-center gap-3">
-            {stats?.pendingNotifications > 0 && (
+            {isOwner && stats?.pendingNotifications > 0 && (
               <Link to="/admin/notifications" className="relative p-3 rounded-xl hover:bg-white/5 transition-colors" style={{ border: '1px solid rgba(99,102,241,0.2)' }}>
                 <FiBell size={20} className="text-amber-400" />
                 <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 rounded-full text-white text-xs flex items-center justify-center font-bold">
@@ -125,17 +128,18 @@ const AdminDashboard = () => {
                 </span>
               </Link>
             )}
-            <span className="badge-primary text-sm px-4 py-2">🔑 Admin Panel</span>
+            <span className="badge-primary text-sm px-4 py-2">{isOwner ? 'Owner' : 'Sales admin'}</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 mb-8">
           {[
             { to: '/admin/products', label: '📦 Products', sub: 'Manage inventory' },
             { to: '/admin/orders', label: '🛒 Orders', sub: 'Process orders' },
             { to: '/admin/users', label: '👥 Users', sub: 'Customer list' },
             { to: '/admin/products/new', label: '➕ Add Product', sub: 'Create listing' },
-            { to: '/admin/sellers', label: '🏪 Sellers', sub: 'Manage sellers' },
+            ...(isOwner ? [{ to: '/admin/sellers', label: '🏪 Sellers', sub: 'Manage sellers' }] : []),
+            { to: '/admin/catalog', label: '🗂️ Catalog', sub: 'Categories & coupons' },
           ].map(({ to, label, sub }) => (
             <Link
               key={to}
@@ -156,7 +160,7 @@ const AdminDashboard = () => {
 
         {/* Tab Navigation */}
         <div className="flex gap-2 mb-8 overflow-x-auto pb-2">
-          {TABS.map((tab) => (
+          {(isOwner ? TABS : TABS.filter((tab) => tab.id !== 'commissions')).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -173,7 +177,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Overview Tab */}
-        {activeTab === 'overview' && <OverviewTab stats={stats} orders={orders} pendingSellers={pendingSellers} pendingProducts={pendingProducts} handleApproveSeller={handleApproveSeller} handleRejectSeller={handleRejectSeller} handleApproveProduct={handleApproveProduct} handleRejectProduct={handleRejectProduct} />}
+        {activeTab === 'overview' && <OverviewTab isOwner={isOwner} stats={stats} orders={orders} pendingSellers={pendingSellers} pendingProducts={pendingProducts} handleApproveSeller={handleApproveSeller} handleRejectSeller={handleRejectSeller} handleApproveProduct={handleApproveProduct} handleRejectProduct={handleRejectProduct} />}
 
         {/* Inventory Tab */}
         {activeTab === 'inventory' && <InventoryTab data={inventoryData} loading={dataLoading} />}
@@ -185,14 +189,14 @@ const AdminDashboard = () => {
         {activeTab === 'delivery' && <DeliveryTab data={deliveryData} loading={dataLoading} />}
 
         {/* Commissions Tab */}
-        {activeTab === 'commissions' && <CommissionsTab data={commissionData} loading={dataLoading} />}
+        {isOwner && activeTab === 'commissions' && <CommissionsTab data={commissionData} loading={dataLoading} />}
       </div>
     </div>
   )
 }
 
 // ==================== OVERVIEW TAB ====================
-const OverviewTab = ({ stats, orders, pendingSellers, pendingProducts, handleApproveSeller, handleRejectSeller, handleApproveProduct, handleRejectProduct }) => {
+const OverviewTab = ({ isOwner, stats, orders, pendingSellers, pendingProducts, handleApproveSeller, handleRejectSeller, handleApproveProduct, handleRejectProduct }) => {
   const statCards = [
     { title: 'Total Revenue', value: formatPrice(stats?.totalRevenue || 0), icon: <FiDollarSign size={22} />, color: '#6366f1', bg: 'rgba(99,102,241,0.12)', desc: 'All time paid orders' },
     { title: 'This Month', value: formatPrice(stats?.thisMonthRevenue || 0), icon: stats?.revenueGrowth >= 0 ? <FiTrendingUp size={22} /> : <FiTrendingDown size={22} />, color: stats?.revenueGrowth >= 0 ? '#10b981' : '#ef4444', bg: stats?.revenueGrowth >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)', desc: stats?.revenueGrowth >= 0 ? `+${stats?.revenueGrowth}% vs last month` : `${stats?.revenueGrowth}% vs last month` },
@@ -285,7 +289,7 @@ const OverviewTab = ({ stats, orders, pendingSellers, pendingProducts, handleApp
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      {isOwner && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         <div className="glass-card p-6">
           <h2 className="text-white font-semibold font-display mb-4 flex items-center gap-2"><FiShoppingBag size={18} /> Pending Sellers ({pendingSellers.length})</h2>
           {pendingSellers.length === 0 ? (
@@ -337,7 +341,7 @@ const OverviewTab = ({ stats, orders, pendingSellers, pendingProducts, handleApp
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Recent Orders Table */}
       <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid rgba(99,102,241,0.15)' }}>

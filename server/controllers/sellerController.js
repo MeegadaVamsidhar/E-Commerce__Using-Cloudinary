@@ -2,6 +2,24 @@ const User = require('../models/User');
 const Product = require('../models/Product');
 const ProductGroup = require('../models/ProductGroup');
 const Order = require('../models/Order');
+const {
+  removedMedia,
+  isValidMediaList,
+  deleteUnreferencedMedia,
+} = require('../utils/cloudinaryMedia');
+
+function includeProductGroupMedia(product) {
+  const productData = product.toObject();
+  const group = productData.productGroup;
+
+  return {
+    ...productData,
+    productGroup: group?._id || productData.productGroup,
+    description: group?.description || '',
+    images: group?.images || [],
+    videos: group?.videos || [],
+  };
+}
 
 exports.applyForSeller = async (req, res, next) => {
   try {
@@ -31,7 +49,10 @@ exports.getSellerDashboard = async (req, res, next) => {
     const seller = await User.findById(req.user.id);
     if (!seller.isSeller) return res.status(403).json({ message: 'Not a seller' });
 
-    const products = await Product.find({ seller: seller._id });
+    const products = await Product.find({ seller: seller._id }).populate(
+      'productGroup',
+      'description images videos'
+    );
     const orders = await Order.find({ 'orderItems.seller': seller._id }).sort('-createdAt').limit(10);
 
     const totalRevenue = orders.reduce((sum, order) => {
@@ -62,7 +83,7 @@ exports.getSellerDashboard = async (req, res, next) => {
         totalCommission,
         totalEarnings: totalRevenue - totalCommission,
       },
-      products,
+      products: products.map(includeProductGroupMedia),
       recentOrders: orders,
     });
   } catch (error) { next(error); }
@@ -70,8 +91,10 @@ exports.getSellerDashboard = async (req, res, next) => {
 
 exports.getSellerProducts = async (req, res, next) => {
   try {
-    const products = await Product.find({ seller: req.user.id }).sort('-createdAt');
-    res.json({ products });
+    const products = await Product.find({ seller: req.user.id })
+      .populate('productGroup', 'description images videos')
+      .sort('-createdAt');
+    res.json({ products: products.map(includeProductGroupMedia) });
   } catch (error) { next(error); }
 };
 
@@ -83,11 +106,41 @@ exports.createSellerProduct = async (req, res, next) => {
     }
 
     const { name, category, brand, description, images, videos } = req.body;
-    const existingGroup = await ProductGroup.findOne({ name: { $regex: new RegExp(`^${name}$`, 'i') }, category });
+    if (
+      typeof name !== 'string' || name.trim().length < 2 ||
+      typeof category !== 'string' || !category.trim() ||
+      (images !== undefined && !isValidMediaList(images, 5)) ||
+      (videos !== undefined && !isValidMediaList(videos, 3))
+    ) {
+      return res.status(400).json({ message: 'Product details or media are invalid.' });
+    }
+    const escapedName = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingGroup = await ProductGroup.findOne({
+      name: { $regex: new RegExp(`^${escapedName}$`, 'i') },
+      category,
+    });
 
     let productGroup;
     if (existingGroup) {
       productGroup = existingGroup;
+      if (images?.length) {
+        const existingImageIds = new Set(
+          productGroup.images.map((image) => image.public_id)
+        );
+        const newImages = images.filter(
+          (image) => !existingImageIds.has(image.public_id)
+        );
+        productGroup.images = [...newImages, ...productGroup.images];
+      }
+      if (videos?.length) {
+        const existingVideoIds = new Set(
+          productGroup.videos.map((video) => video.public_id)
+        );
+        const newVideos = videos.filter(
+          (video) => !existingVideoIds.has(video.public_id)
+        );
+        productGroup.videos = [...newVideos, ...productGroup.videos];
+      }
       productGroup.sellerCount += 1;
       await productGroup.save();
     } else {
@@ -116,7 +169,14 @@ exports.createSellerProduct = async (req, res, next) => {
 
     await updateGroupStats(productGroup._id);
 
-    res.status(201).json({ product, message: 'Product submitted for approval' });
+    const createdProduct = await Product.findById(product._id).populate(
+      'productGroup',
+      'description images videos'
+    );
+    res.status(201).json({
+      product: includeProductGroupMedia(createdProduct),
+      message: 'Product submitted for approval',
+    });
   } catch (error) { next(error); }
 };
 
@@ -124,14 +184,51 @@ exports.updateSellerProduct = async (req, res, next) => {
   try {
     const product = await Product.findOne({ _id: req.params.id, seller: req.user.id });
     if (!product) return res.status(404).json({ message: 'Product not found' });
+    const previousGroup = await ProductGroup.findById(product.productGroup);
+    if (!previousGroup) return res.status(404).json({ message: 'Product catalog entry not found' });
 
-    Object.assign(product, req.body);
+    const { name, category, brand, description, images, videos, price, originalPrice, stock } = req.body;
+    if (
+      (images !== undefined && !isValidMediaList(images, 5)) ||
+      (videos !== undefined && !isValidMediaList(videos, 3))
+    ) {
+      return res.status(400).json({ message: 'Product media is invalid.' });
+    }
+
+    if (name !== undefined) product.name = name;
+    if (category !== undefined) product.category = category;
+    if (brand !== undefined) product.brand = brand;
+    if (price !== undefined) product.price = price;
+    if (originalPrice !== undefined) product.originalPrice = originalPrice;
+    if (stock !== undefined) product.stock = stock;
     product.approvalStatus = 'pending';
     await product.save();
 
-    await updateGroupStats(product.productGroup);
+    const groupUpdates = {};
+    if (name !== undefined) groupUpdates.name = name;
+    if (category !== undefined) groupUpdates.category = category;
+    if (brand !== undefined) groupUpdates.brand = brand;
+    if (description !== undefined) groupUpdates.description = description;
+    if (images !== undefined) groupUpdates.images = images;
+    if (videos !== undefined) groupUpdates.videos = videos;
+    if (Object.keys(groupUpdates).length > 0) {
+      await ProductGroup.findByIdAndUpdate(product.productGroup, groupUpdates, { runValidators: true });
+    }
 
-    res.json({ product, message: 'Product updated and resubmitted for approval' });
+    await updateGroupStats(product.productGroup);
+    await deleteUnreferencedMedia([
+      ...(images !== undefined ? removedMedia(previousGroup.images, images, 'image') : []),
+      ...(videos !== undefined ? removedMedia(previousGroup.videos, videos, 'video') : []),
+    ]);
+
+    const updatedProduct = await Product.findById(product._id).populate(
+      'productGroup',
+      'description images videos'
+    );
+    res.json({
+      product: includeProductGroupMedia(updatedProduct),
+      message: 'Product updated and resubmitted for approval',
+    });
   } catch (error) { next(error); }
 };
 
@@ -142,10 +239,16 @@ exports.deleteSellerProduct = async (req, res, next) => {
 
     const group = await ProductGroup.findById(product.productGroup);
     if (group) {
-      group.sellerCount = Math.max(0, group.sellerCount - 1);
-      if (group.sellerCount === 0) {
+      const remainingListings = await Product.countDocuments({ productGroup: group._id });
+      if (remainingListings === 0) {
         await ProductGroup.findByIdAndDelete(group._id);
+        await deleteUnreferencedMedia([
+          ...removedMedia(group.images, [], 'image'),
+          ...removedMedia(group.videos, [], 'video'),
+        ]);
       } else {
+        group.sellerCount = remainingListings;
+        await group.save();
         await updateGroupStats(group._id);
       }
     }

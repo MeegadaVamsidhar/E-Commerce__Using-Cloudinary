@@ -4,13 +4,17 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
+const path = require('path');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
 const rateLimit = require('express-rate-limit');
 const compression = require('compression');
 const hpp = require('hpp');
 
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+dotenv.config({ path: path.resolve(__dirname, '.env.local') });
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../.env.local') });
 
 const errorHandler = require('./middleware/error');
 
@@ -78,9 +82,13 @@ app.use('/api/orders', require('./routes/orders'));
 app.use('/api/cart', require('./routes/cart'));
 app.use('/api/wishlist', require('./routes/wishlist'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/admin/catalog', require('./routes/adminCatalog'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/reviews', require('./routes/reviews'));
+app.use('/api/questions', require('./routes/questions'));
 app.use('/api/users', require('./routes/users'));
+app.use('/api/addresses', require('./routes/addresses'));
+app.use('/api/coupons', require('./routes/coupons'));
 app.use('/api/seller', require('./routes/seller'));
 app.use('/api/notifications', require('./routes/notifications'));
 
@@ -98,11 +106,9 @@ if (!MONGO_URI) {
   process.exit(1);
 }
 
-if (process.env.NODE_ENV === 'production') {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'super_secret_nova_key_2026_xyz') {
-    console.error('FATAL ERROR: JWT_SECRET must be set to a secure random value in production');
-    process.exit(1);
-  }
+if (!process.env.JWT_SECRET) {
+  console.error('FATAL ERROR: JWT_SECRET is not defined in environment variables');
+  process.exit(1);
 }
 
 mongoose.set('strictQuery', false);

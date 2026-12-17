@@ -4,7 +4,7 @@
   "description": "ShopNova - Full-stack MERN ecommerce application",
   "private": true,
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.9.0"
   },
   "scripts": {
     "client": "cd client && npm run dev",

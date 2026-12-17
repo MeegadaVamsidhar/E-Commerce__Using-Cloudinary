@@ -1,56 +1,3 @@
-const validateRegistration = (req, res, next) => {
-  const { name, email, password } = req.body;
-  const errors = [];
-
-  if (!name || typeof name !== 'string' || name.trim().length < 2) {
-    errors.push('Name must be at least 2 characters');
-  }
-
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.push('Please provide a valid email address');
-  }
-
-  // Password strength: min 8 chars, uppercase, lowercase, number, special char
-  const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-  
-  if (!password || password.length < 8) {
-    errors.push('Password must be at least 8 characters');
-  } else if (!PASSWORD_REGEX.test(password)) {
-    errors.push('Password must contain uppercase, lowercase, number, and special character (@$!%*?&)');
-  }
-
-  if (password && password.length > 128) {
-    errors.push('Password must not exceed 128 characters');
-  }
-
-  if (errors.length > 0) {
-    return res.status(400).json({ message: errors.join('. ') });
-  }
-
-  req.body.name = name.trim();
-  req.body.email = email.trim().toLowerCase();
-  next();
-};
-
-const validateLogin = (req, res, next) => {
-  const { email, password } = req.body;
-  const errors = [];
-
-  if (!email) {
-    errors.push('Email is required');
-  }
-
-  if (!password) {
-    errors.push('Password is required');
-  }
-
-  if (errors.length > 0) {
-    return res.status(400).json({ message: errors.join('. ') });
-  }
-
-  next();
-};
-
 const validateReview = (req, res, next) => {
   const { rating, comment } = req.body;
 
@@ -70,23 +17,69 @@ const validateReview = (req, res, next) => {
   next();
 };
 
-const validateOrder = (req, res, next) => {
-  const { orderItems, shippingAddress } = req.body;
-  const errors = [];
-
-  if (!orderItems || !Array.isArray(orderItems) || orderItems.length === 0) {
-    errors.push('Order must contain at least one item');
+const validateQuestion = (req, res, next) => {
+  const question = req.body?.question;
+  if (typeof question !== 'string' || question.trim().length < 5) {
+    return res.status(400).json({ message: 'Question must be at least 5 characters.' });
   }
+  if (question.trim().length > 1000) {
+    return res.status(400).json({ message: 'Question must not exceed 1000 characters.' });
+  }
+  req.body.question = question.trim();
+  next();
+};
+
+const validateAnswer = (req, res, next) => {
+  const answer = req.body?.answer;
+  if (typeof answer !== 'string' || answer.trim().length < 3) {
+    return res.status(400).json({ message: 'Answer must be at least 3 characters.' });
+  }
+  if (answer.trim().length > 1200) {
+    return res.status(400).json({ message: 'Answer must not exceed 1200 characters.' });
+  }
+  req.body.answer = answer.trim();
+  next();
+};
+
+const validateReturnRequest = (req, res, next) => {
+  const reason = req.body?.reason;
+  if (typeof reason !== 'string' || reason.trim().length < 10) {
+    return res.status(400).json({ message: 'Return reason must be at least 10 characters.' });
+  }
+  if (reason.trim().length > 500) {
+    return res.status(400).json({ message: 'Return reason must not exceed 500 characters.' });
+  }
+  req.body.reason = reason.trim();
+  next();
+};
+
+const validateOrder = (req, res, next) => {
+  const { shippingAddress } = req.body;
+  const errors = [];
 
   if (!shippingAddress) {
     errors.push('Shipping address is required');
   } else {
     const requiredFields = ['street', 'city', 'state', 'zip', 'country', 'phone'];
     for (const field of requiredFields) {
-      if (!shippingAddress[field] || shippingAddress[field].trim() === '') {
+      if (
+        typeof shippingAddress[field] !== 'string' ||
+        shippingAddress[field].trim() === '' ||
+        shippingAddress[field].length > 160
+      ) {
         errors.push(`Shipping address ${field} is required`);
+      } else {
+        shippingAddress[field] = shippingAddress[field].trim();
       }
     }
+    if (
+      typeof shippingAddress.zip === 'string' &&
+      !/^[A-Za-z0-9 -]{3,16}$/.test(shippingAddress.zip.trim())
+    ) errors.push('Shipping address postal code is invalid');
+    if (
+      typeof shippingAddress.phone === 'string' &&
+      !/^\+?[\d ()-]{7,20}$/.test(shippingAddress.phone.trim())
+    ) errors.push('Shipping address phone number is invalid');
   }
 
   if (errors.length > 0) {
@@ -97,43 +90,48 @@ const validateOrder = (req, res, next) => {
 };
 
 const validateProfileUpdate = (req, res, next) => {
-  const { newPassword, currentPassword } = req.body;
-  const errors = [];
-
-  // If updating password, validate both fields
-  if (newPassword) {
-    if (!currentPassword) {
-      errors.push('Current password is required to change password');
-    }
-
-    const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-    
-    if (newPassword.length < 8) {
-      errors.push('New password must be at least 8 characters');
-    } else if (!PASSWORD_REGEX.test(newPassword)) {
-      errors.push('New password must contain uppercase, lowercase, number, and special character (@$!%*?&)');
-    }
-
-    if (newPassword.length > 128) {
-      errors.push('Password must not exceed 128 characters');
-    }
-
-    if (newPassword === currentPassword) {
-      errors.push('New password must be different from current password');
-    }
+  const unsupportedFields = ['email', 'password', 'role'];
+  if (unsupportedFields.some((field) => Object.hasOwn(req.body, field))) {
+    return res.status(400).json({
+      message: 'Email and account role cannot be changed here.',
+    });
   }
 
-  if (errors.length > 0) {
-    return res.status(400).json({ message: errors.join('. ') });
+  if (req.body.name !== undefined) {
+    if (typeof req.body.name !== 'string' || req.body.name.trim().length < 2 || req.body.name.trim().length > 80) {
+      return res.status(400).json({ message: 'Name must be between 2 and 80 characters' });
+    }
+    req.body.name = req.body.name.trim();
+  }
+
+  const hasCurrentPassword = Object.hasOwn(req.body, 'currentPassword');
+  const hasNewPassword = Object.hasOwn(req.body, 'newPassword');
+  if (hasCurrentPassword !== hasNewPassword) {
+    return res.status(400).json({
+      message: 'Enter both your current password and a new password.',
+    });
+  }
+  if (hasNewPassword) {
+    if (
+      typeof req.body.currentPassword !== 'string' ||
+      typeof req.body.newPassword !== 'string' ||
+      req.body.newPassword.length < 8 ||
+      Buffer.byteLength(req.body.newPassword, 'utf8') > 72
+    ) {
+      return res.status(400).json({
+        message: 'New password must be between 8 and 72 bytes.',
+      });
+    }
   }
 
   next();
 };
 
 module.exports = {
-  validateRegistration,
-  validateLogin,
   validateReview,
+  validateQuestion,
+  validateAnswer,
+  validateReturnRequest,
   validateOrder,
   validateProfileUpdate
 };

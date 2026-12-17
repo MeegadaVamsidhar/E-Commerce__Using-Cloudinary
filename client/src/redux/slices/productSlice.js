@@ -6,10 +6,13 @@ export const fetchProducts = createAsyncThunk(
   async (params, { rejectWithValue }) => {
     try {
       const { data } = await api.get('/products', { params });
+      if (!Array.isArray(data.products)) {
+        throw new Error('The product API returned an invalid response.');
+      }
       return data;
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || 'Failed to fetch products'
+        error.response?.data?.message || error.message || 'Failed to fetch products'
       );
     }
   }
@@ -36,9 +39,12 @@ export const fetchFeatured = createAsyncThunk(
       const { data } = await api.get('/products', {
         params: { isFeatured: true, limit: 8 },
       });
+      if (!Array.isArray(data.products)) {
+        throw new Error('The product API returned an invalid response.');
+      }
       return data.products;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message);
+      return rejectWithValue(error.response?.data?.message || error.message);
     }
   }
 );
@@ -48,9 +54,12 @@ export const fetchCategories = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const { data } = await api.get('/products/categories');
+      if (!Array.isArray(data.categories)) {
+        throw new Error('The product categories API returned an invalid response.');
+      }
       return data.categories;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message);
+      return rejectWithValue(error.response?.data?.message || error.message);
     }
   }
 );
@@ -61,10 +70,14 @@ const initialState = {
   currentProduct: null,
   categories: [],
   loading: false,
+  productsLoading: false,
+  featuredLoading: false,
   error: null,
   pages: 1,
   page: 1,
   total: 0,
+  productsRequestId: null,
+  featuredRequestId: null,
 };
 
 const productSlice = createSlice({
@@ -77,15 +90,29 @@ const productSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchProducts.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchProducts.pending, (state, action) => {
+        state.productsLoading = true;
+        state.productsRequestId = action.meta.requestId;
+        state.error = null;
       })
       .addCase(fetchProducts.fulfilled, (state, action) => {
-        state.loading = false;
+        if (state.productsRequestId !== action.meta.requestId) return;
+        state.productsLoading = false;
+        state.productsRequestId = null;
         state.products = action.payload.products;
         state.pages = action.payload.pages;
         state.page = action.payload.page;
         state.total = action.payload.total;
+      })
+      .addCase(fetchProducts.rejected, (state, action) => {
+        if (state.productsRequestId !== action.meta.requestId) return;
+        state.productsLoading = false;
+        state.productsRequestId = null;
+        state.products = [];
+        state.pages = 1;
+        state.page = 1;
+        state.total = 0;
+        state.error = action.payload || action.error.message;
       })
       .addCase(fetchProduct.pending, (state) => {
         state.loading = true;
@@ -95,12 +122,23 @@ const productSlice = createSlice({
         state.loading = false;
         state.currentProduct = action.payload;
       })
-      .addCase(fetchFeatured.pending, (state) => {
-        state.loading = true;
+      .addCase(fetchFeatured.pending, (state, action) => {
+        state.featuredLoading = true;
+        state.featuredRequestId = action.meta.requestId;
+        state.error = null;
       })
       .addCase(fetchFeatured.fulfilled, (state, action) => {
-        state.loading = false;
+        if (state.featuredRequestId !== action.meta.requestId) return;
+        state.featuredLoading = false;
+        state.featuredRequestId = null;
         state.featured = action.payload;
+      })
+      .addCase(fetchFeatured.rejected, (state, action) => {
+        if (state.featuredRequestId !== action.meta.requestId) return;
+        state.featuredLoading = false;
+        state.featuredRequestId = null;
+        state.featured = [];
+        state.error = action.payload || action.error.message;
       })
       .addCase(fetchCategories.fulfilled, (state, action) => {
         state.categories = action.payload;

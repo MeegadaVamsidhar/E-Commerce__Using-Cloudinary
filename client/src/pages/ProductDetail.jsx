@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -18,12 +18,14 @@ import {
   FiShoppingBag,
   FiTrendingDown,
   FiAward,
+  FiMessageCircle,
 } from 'react-icons/fi';
 import { fetchProduct } from '../redux/slices/productSlice';
 import { addToCart } from '../redux/slices/cartSlice';
 import { toggleWishlist } from '../redux/slices/wishlistSlice';
 import StarRating from '../components/common/StarRating';
 import Loader from '../components/common/Loader';
+import ProductCard from '../components/product/ProductCard';
 import { formatPrice, timeAgo } from '../utils/helpers';
 import api from '../services/api';
 import toast from 'react-hot-toast';
@@ -41,11 +43,17 @@ function MediaGallery({ product, selectedImageIndex, setSelectedImageIndex, medi
         {mediaView === 'videos' && hasVideos ? (
           <video src={product.videos[0].url} controls className="max-w-full max-h-full object-contain rounded-lg" />
         ) : (
-          <img
-            src={product.images?.[selectedImageIndex]?.url || 'https://via.placeholder.com/600'}
-            alt={product.name}
-            className="max-w-full max-h-full object-contain"
-          />
+          <>
+            {product.images?.[selectedImageIndex]?.url ? (
+            <img
+              src={product.images[selectedImageIndex].url}
+              alt={product.name}
+              className="max-w-full max-h-full object-contain"
+            />
+            ) : (
+              <p className="text-slate-500 text-sm">Image unavailable</p>
+            )}
+          </>
         )}
         {allOutOfStock && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
@@ -396,7 +404,21 @@ function ProductInfo({ product, selectedSeller, quantity, setQuantity, isWishlis
 // ─── Tabs ──────────────────────────────────────────────────────────────────────
 
 function DescriptionTab({ product }) {
-  return <p className="text-slate-300 leading-relaxed whitespace-pre-line">{product.description}</p>;
+  return (
+    <div className="space-y-6">
+      <p className="text-slate-300 leading-relaxed whitespace-pre-line">{product.description}</p>
+      {product.specifications?.length > 0 && (
+        <dl className="grid sm:grid-cols-2 gap-3">
+          {product.specifications.map((specification) => (
+            <div key={specification.name} className="rounded-xl bg-white/5 px-4 py-3">
+              <dt className="text-slate-500 text-xs">{specification.name}</dt>
+              <dd className="text-white text-sm mt-1">{specification.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
 }
 
 function VideosTab({ product }) {
@@ -462,6 +484,182 @@ function ReviewsTab({ product, user, selectedSeller, reviewRating, reviewComment
   );
 }
 
+function QuestionsTab({
+  user,
+  questions,
+  loading,
+  error,
+  hasMore,
+  questionText,
+  setQuestionText,
+  submittingQuestion,
+  onQuestionSubmit,
+  canAnswer,
+  answerDrafts,
+  setAnswerDrafts,
+  submittingAnswerId,
+  onAnswerSubmit,
+  onLoadMore,
+}) {
+  return (
+    <div className="space-y-6">
+      {user ? (
+        <form onSubmit={onQuestionSubmit} className="space-y-3">
+          <label htmlFor="product-question" className="block font-semibold text-white">
+            Ask a question
+          </label>
+          <textarea
+            id="product-question"
+            value={questionText}
+            onChange={(event) => setQuestionText(event.target.value)}
+            placeholder="What would you like to know about this product?"
+            minLength={5}
+            maxLength={1000}
+            required
+            className="input-field min-h-[96px]"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">{questionText.length}/1000 characters</p>
+            <button type="submit" disabled={submittingQuestion} className="btn-primary px-6 py-2.5 text-sm">
+              {submittingQuestion ? 'Posting…' : 'Post question'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="text-sm text-slate-400">
+          <Link to="/login" className="text-primary-400 hover:underline">Sign in</Link> to ask a question.
+        </p>
+      )}
+
+      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+      {loading && <p role="status" className="text-sm text-slate-400">Loading questions…</p>}
+      {!loading && questions.length === 0 && !error && (
+        <div className="rounded-xl border border-white/10 bg-white/5 p-5 text-center">
+          <FiMessageCircle className="mx-auto mb-2 text-primary-400" size={22} />
+          <p className="font-medium text-white">No questions yet</p>
+          <p className="mt-1 text-sm text-slate-400">Be the first to ask about this product.</p>
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {questions.map((question) => (
+          <article key={question._id} className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary-500/15 text-xs font-bold text-primary-300">Q</span>
+              <div className="min-w-0 flex-1">
+                <p className="whitespace-pre-line text-sm font-medium text-white">{question.question}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Asked by {question.name} · {timeAgo(question.createdAt)}
+                </p>
+                <div className="mt-4 space-y-3">
+                  {question.answers?.map((answer) => (
+                    <div key={answer._id} className="flex items-start gap-3 border-l-2 border-primary-500/40 pl-3">
+                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-slate-300">A</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium text-white">{answer.name}</p>
+                          {answer.isSellerAnswer && (
+                            <span className="rounded-full bg-primary-500/15 px-2 py-0.5 text-[10px] font-semibold text-primary-300">
+                              Seller
+                            </span>
+                          )}
+                          <span className="text-xs text-slate-500">{timeAgo(answer.createdAt)}</span>
+                        </div>
+                        <p className="mt-1 whitespace-pre-line text-sm text-slate-300">{answer.answer}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {canAnswer && (
+                  <form onSubmit={(event) => onAnswerSubmit(event, question._id)} className="mt-4 space-y-2">
+                    <label htmlFor={`answer-${question._id}`} className="sr-only">Answer this question</label>
+                    <textarea
+                      id={`answer-${question._id}`}
+                      value={answerDrafts[question._id] || ''}
+                      onChange={(event) => setAnswerDrafts((previous) => ({
+                        ...previous,
+                        [question._id]: event.target.value,
+                      }))}
+                      placeholder="Write an answer as the product seller"
+                      minLength={3}
+                      maxLength={1200}
+                      required
+                      className="input-field min-h-[80px]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={submittingAnswerId === question._id}
+                      className="btn-secondary px-4 py-2 text-xs"
+                    >
+                      {submittingAnswerId === question._id ? 'Posting…' : 'Post answer'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {hasMore && (
+        <button type="button" onClick={onLoadMore} disabled={loading} className="btn-secondary w-full py-3 text-sm">
+          {loading ? 'Loading…' : 'Load more questions'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ProductRecommendations({ productId }) {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    api.get(`/products/${productId}/recommendations`)
+      .then(({ data }) => {
+        if (active) setProducts(data.products || []);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.response?.data?.message || 'Could not load recommendations.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [productId]);
+
+  if (!loading && products.length === 0 && !error) return null;
+
+  return (
+    <section className="mt-12" aria-labelledby="recommendations-title">
+      <div className="mb-5">
+        <p className="home-eyebrow">Related products</p>
+        <h2 id="recommendations-title" className="mt-2 font-display text-2xl font-bold text-white">
+          You may also like
+        </h2>
+      </div>
+      {error ? (
+        <p role="status" className="text-sm text-slate-400">{error}</p>
+      ) : loading ? (
+        <p role="status" className="text-sm text-slate-400">Finding similar products…</p>
+      ) : (
+        <div className="product-grid marketplace-product-grid">
+          {products.map((recommendedProduct) => (
+            <ProductCard key={recommendedProduct._id} product={recommendedProduct} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const ProductDetail = () => {
@@ -482,8 +680,39 @@ const ProductDetail = () => {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
+  const [questions, setQuestions] = useState([]);
+  const [questionsLoading, setQuestionsLoading] = useState(false);
+  const [questionsError, setQuestionsError] = useState('');
+  const [questionsHasMore, setQuestionsHasMore] = useState(false);
+  const [questionsPage, setQuestionsPage] = useState(1);
+  const [questionText, setQuestionText] = useState('');
+  const [submittingQuestion, setSubmittingQuestion] = useState(false);
+  const [answerDrafts, setAnswerDrafts] = useState({});
+  const [submittingAnswerId, setSubmittingAnswerId] = useState('');
 
   const isWishlisted = wishlistProducts.some((p) => p._id === id);
+  const userId = user?.id || user?._id;
+  const canAnswerQuestions = Boolean(user && (
+    ['admin', 'sales_admin'].includes(user.role) ||
+    product?.sellers?.some((seller) => String(seller.seller?._id || seller.seller) === String(userId))
+  ));
+
+  const loadQuestions = useCallback(async (page = 1, append = false) => {
+    setQuestionsLoading(true);
+    setQuestionsError('');
+    try {
+      const { data } = await api.get(`/questions/${id}`, {
+        params: { page, limit: 10 },
+      });
+      setQuestions((previous) => append ? [...previous, ...data.questions] : data.questions);
+      setQuestionsPage(page);
+      setQuestionsHasMore(data.hasMore);
+    } catch (error) {
+      setQuestionsError(error.response?.data?.message || 'Could not load product questions.');
+    } finally {
+      setQuestionsLoading(false);
+    }
+  }, [id]);
 
   useEffect(() => {
     dispatch(fetchProduct(id));
@@ -491,7 +720,15 @@ const ProductDetail = () => {
     setQuantity(1);
     setSubscribed(false);
     setMediaView('images');
+    setQuestions([]);
+    setQuestionsPage(1);
+    setQuestionsHasMore(false);
+    setAnswerDrafts({});
   }, [dispatch, id]);
+
+  useEffect(() => {
+    loadQuestions();
+  }, [loadQuestions]);
 
   useEffect(() => {
     if (product?.sellers?.length > 0) {
@@ -585,6 +822,46 @@ const ProductDetail = () => {
     }
   };
 
+  const handleQuestionSubmit = async (event) => {
+    event.preventDefault();
+    if (!user) return navigate('/login');
+    if (questionText.trim().length < 5) return toast.error('Please enter a question with at least 5 characters.');
+
+    setSubmittingQuestion(true);
+    try {
+      await api.post(`/questions/${id}`, { question: questionText });
+      setQuestionText('');
+      await loadQuestions();
+      toast.success('Your question was posted.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not post your question.');
+    } finally {
+      setSubmittingQuestion(false);
+    }
+  };
+
+  const handleAnswerSubmit = async (event, questionId) => {
+    event.preventDefault();
+    const answer = answerDrafts[questionId]?.trim();
+    if (!answer || answer.length < 3) return toast.error('Please enter an answer with at least 3 characters.');
+
+    setSubmittingAnswerId(questionId);
+    try {
+      await api.post(`/questions/${id}/${questionId}/answers`, { answer });
+      setAnswerDrafts((previous) => ({ ...previous, [questionId]: '' }));
+      await loadQuestions(questionsPage);
+      toast.success('Your answer was posted.');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Could not post your answer.');
+    } finally {
+      setSubmittingAnswerId('');
+    }
+  };
+
+  const handleLoadMoreQuestions = () => {
+    loadQuestions(questionsPage + 1, true);
+  };
+
   return (
     <div className="min-h-screen pt-24 pb-16 px-4 max-w-6xl mx-auto">
       <Link to="/products" className="flex items-center gap-2 text-sm text-slate-400 mb-6 hover:text-white">
@@ -617,7 +894,7 @@ const ProductDetail = () => {
       </div>
 
       <div className="rounded-2xl overflow-hidden border border-white/10">
-        <div className="flex border-b border-white/10 bg-white/5">
+        <div className="flex overflow-x-auto border-b border-white/10 bg-white/5">
           <TabButton label="Description" isActive={activeTab === 'description'} onClick={() => setActiveTab('description')} />
           {product.videos?.length > 0 && (
             <TabButton
@@ -631,9 +908,14 @@ const ProductDetail = () => {
             isActive={activeTab === 'reviews'}
             onClick={() => setActiveTab('reviews')}
           />
+          <TabButton
+            label="Questions"
+            isActive={activeTab === 'questions'}
+            onClick={() => setActiveTab('questions')}
+          />
         </div>
 
-        <div className="p-8">
+        <div className="p-4 sm:p-8">
           {activeTab === 'description' && <DescriptionTab product={product} />}
           {activeTab === 'videos' && <VideosTab product={product} />}
           {activeTab === 'reviews' && (
@@ -651,8 +933,28 @@ const ProductDetail = () => {
               dispatch={dispatch}
             />
           )}
+          {activeTab === 'questions' && (
+            <QuestionsTab
+              user={user}
+              questions={questions}
+              loading={questionsLoading}
+              error={questionsError}
+              hasMore={questionsHasMore}
+              questionText={questionText}
+              setQuestionText={setQuestionText}
+              submittingQuestion={submittingQuestion}
+              onQuestionSubmit={handleQuestionSubmit}
+              canAnswer={canAnswerQuestions}
+              answerDrafts={answerDrafts}
+              setAnswerDrafts={setAnswerDrafts}
+              submittingAnswerId={submittingAnswerId}
+              onAnswerSubmit={handleAnswerSubmit}
+              onLoadMore={handleLoadMoreQuestions}
+            />
+          )}
         </div>
       </div>
+      <ProductRecommendations productId={id} />
     </div>
   );
 };
@@ -661,7 +963,7 @@ function TabButton({ label, isActive, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`px-6 py-4 text-sm font-medium transition-all ${
+      className={`whitespace-nowrap px-4 py-4 text-sm font-medium transition-all sm:px-6 ${
         isActive ? 'text-white border-b-2 border-primary-500' : 'text-slate-400'
       }`}
     >

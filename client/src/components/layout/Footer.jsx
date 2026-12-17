@@ -1,146 +1,90 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FiFacebook, FiTwitter, FiInstagram, FiLinkedin, FiMail, FiPhone, FiMapPin, FiHeart } from 'react-icons/fi'
+import { FiArrowUp, FiChevronDown, FiHeart, FiPackage, FiShield } from 'react-icons/fi'
 
-const Footer = () => {
-  const currentYear = new Date().getFullYear()
+const Footer = () => (
+  <footer className="border-t border-white/10 bg-[#131a22]">
+    <button
+      type="button"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      className="flex min-h-11 w-full items-center justify-center gap-2 bg-[#232f3e] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2d3b4d]"
+    >
+      Back to top <FiArrowUp size={16} aria-hidden="true" />
+    </button>
+    <div className="mx-auto max-w-[1500px] px-4 pb-8 pt-7 sm:px-6 sm:py-12">
+      <div className="grid gap-0 sm:grid-cols-2 sm:gap-10 lg:grid-cols-4">
+        <div className="pb-6 sm:pb-0">
+          <Link to="/" className="mb-4 inline-flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold text-[#11150e]" style={{ background: 'var(--primary-500)' }}>SN</span>
+            <span className="font-display text-lg font-bold text-white">Shop<span className="gradient-text">Nova</span></span>
+          </Link>
+          <p className="max-w-xs text-sm leading-6 text-slate-300">
+            Everyday essentials, carefully selected. Browse, save your favourites, and shop with confidence.
+          </p>
+        </div>
+
+        <FooterSection title="Shop">
+          <FooterLink to="/products">All products</FooterLink>
+          <FooterLink to="/products?category=electronics">Electronics</FooterLink>
+          <FooterLink to="/products?category=fashion">Fashion</FooterLink>
+          <FooterLink to="/products?category=home-living">Home & living</FooterLink>
+        </FooterSection>
+
+        <FooterSection title="Your account">
+          <FooterLink to="/login">Sign in</FooterLink>
+          <FooterLink to="/register">Create account</FooterLink>
+          <FooterLink to="/dashboard">Account dashboard</FooterLink>
+          <FooterLink to="/wishlist">Wishlist</FooterLink>
+        </FooterSection>
+
+        <FooterSection title="Orders">
+          <FooterLink to="/dashboard?tab=orders">Order history & tracking</FooterLink>
+          <FooterLink to="/cart">Shopping cart</FooterLink>
+          <li className="flex items-center gap-2 pt-2 text-xs text-slate-500">
+            <FiPackage className="text-primary-400" /> Track purchases from your account
+          </li>
+        </FooterSection>
+      </div>
+
+      <div className="mt-5 flex flex-col gap-3 border-t border-white/10 pt-5 text-xs text-slate-300 sm:mt-10 sm:flex-row sm:items-center sm:justify-between">
+        <p>© {new Date().getFullYear()} ShopNova. All rights reserved.</p>
+        <p className="flex items-center gap-2">
+          <FiShield className="text-primary-400" />
+          Secure online checkout via Razorpay. Cash on delivery is also available.
+        </p>
+        <p className="flex items-center gap-1">
+          Made for modern shoppers <FiHeart className="text-rose-400" />
+        </p>
+      </div>
+    </div>
+  </footer>
+)
+
+const FooterSection = ({ title, children }) => {
+  const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <footer className="bg-[#0a0820] border-t border-white/5 pt-16 pb-8">
-      <div className="max-w-7xl mx-auto px-4">
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 mb-12">
-          {/* Brand Section */}
-          <div className="lg:col-span-1">
-            <Link to="/" className="flex items-center gap-2 group mb-6">
-              <div className="w-10 h-10 rounded-lg flex items-center justify-center font-bold text-white text-sm transition-transform group-hover:scale-110" style={{ background: 'linear-gradient(135deg, #6366f1, #d946ef)' }}>SN</div>
-              <span className="font-display font-bold text-lg text-white">Shop<span className="gradient-text">Nova</span></span>
-            </Link>
-            <p className="text-slate-500 text-sm leading-relaxed mb-6">
-              Your ultimate destination for premium curated products. Shop quality items with fast delivery and secure payments.
-            </p>
-            <div className="flex gap-3">
-              <SocialLink icon={<FiFacebook />} href="#" title="Facebook" />
-              <SocialLink icon={<FiTwitter />} href="#" title="Twitter" />
-              <SocialLink icon={<FiInstagram />} href="#" title="Instagram" />
-              <SocialLink icon={<FiLinkedin />} href="#" title="LinkedIn" />
-            </div>
-          </div>
-
-          {/* Shopping */}
-          <div>
-            <h4 className="text-white font-bold mb-6 font-display text-lg">Shopping</h4>
-            <ul className="space-y-3 text-sm">
-              <FooterLink to="/products">All Products</FooterLink>
-              <FooterLink to="/products?category=electronics">Electronics</FooterLink>
-              <FooterLink to="/products?category=fashion">Fashion</FooterLink>
-              <FooterLink to="/products?category=home-living">Home & Living</FooterLink>
-              <FooterLink to="/cart">Shopping Cart</FooterLink>
-              <FooterLink to="/wishlist">Wishlist</FooterLink>
-            </ul>
-          </div>
-
-          {/* Account */}
-          <div>
-            <h4 className="text-white font-bold mb-6 font-display text-lg">Account</h4>
-            <ul className="space-y-3 text-sm">
-              <FooterLink to="/login">Sign In</FooterLink>
-              <FooterLink to="/register">Create Account</FooterLink>
-              <FooterLink to="/dashboard">My Account</FooterLink>
-              <FooterLink to="/dashboard?tab=orders">Order History</FooterLink>
-              <FooterLink to="/wishlist">My Wishlist</FooterLink>
-              <FooterLink to="/dashboard?tab=settings">Settings</FooterLink>
-            </ul>
-          </div>
-
-          {/* Customer Care */}
-          <div>
-            <h4 className="text-white font-bold mb-6 font-display text-lg">Help & Support</h4>
-            <ul className="space-y-3 text-sm">
-              <FooterLink to="/">Help Center</FooterLink>
-              <FooterLink to="/">Track Order</FooterLink>
-              <FooterLink to="/">Shipping Info</FooterLink>
-              <FooterLink to="/">Return Policy</FooterLink>
-              <FooterLink to="/">FAQ</FooterLink>
-              <FooterLink to="/">Contact Us</FooterLink>
-            </ul>
-          </div>
-
-          {/* Contact */}
-          <div>
-            <h4 className="text-white font-bold mb-6 font-display text-lg">Contact</h4>
-            <div className="space-y-4 text-sm text-slate-500">
-              <div className="flex items-start gap-3 hover:text-white transition-colors">
-                <FiMapPin className="text-primary-400 mt-1 flex-shrink-0" size={18} />
-                <div>
-                  <p className="font-semibold text-white mb-1">Address</p>
-                  <p>Sector-V, Salt Lake<br />Kolkata, WB 700091</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 hover:text-white transition-colors cursor-pointer">
-                <FiPhone className="text-primary-400 flex-shrink-0" size={18} />
-                <div>
-                  <p className="font-semibold text-white mb-1">Phone</p>
-                  <p>+91 (123) 456-7890</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 hover:text-white transition-colors">
-                <FiMail className="text-primary-400 flex-shrink-0" size={18} />
-                <div>
-                  <p className="font-semibold text-white mb-1">Email</p>
-                  <p className="text-blue-400 hover:underline">hello@shopnova.com</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div className="h-px bg-white/10 my-8" />
-
-        {/* Bottom Section */}
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-slate-600 text-sm text-center md:text-left">
-            &copy; {currentYear} ShopNova. All rights reserved. Built with <FiHeart className="inline text-red-500 mx-1" size={16} /> for modern shoppers
-          </p>
-          
-          <div className="flex flex-wrap justify-center md:justify-end gap-6 text-sm text-slate-600">
-            <FooterLink to="/" className="hover:text-white">Privacy Policy</FooterLink>
-            <FooterLink to="/" className="hover:text-white">Terms of Service</FooterLink>
-            <FooterLink to="/" className="hover:text-white">Cookie Policy</FooterLink>
-            <FooterLink to="/" className="hover:text-white">Sitemap</FooterLink>
-          </div>
-        </div>
-
-        {/* Security Badge */}
-        <div className="mt-8 pt-6 border-t border-white/10 text-center">
-          <p className="text-slate-500 text-xs mb-3">🔒 Secure Checkout Powered by Razorpay & Stripe</p>
-          <p className="text-slate-600 text-xs">
-            Your payment information is encrypted and never stored on our servers
-          </p>
-        </div>
-      </div>
-    </footer>
+    <section className="border-t border-white/15 py-1 sm:border-0 sm:py-0">
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-expanded={isOpen}
+        className="flex min-h-12 w-full items-center justify-between py-3 text-left text-sm font-semibold text-white sm:hidden"
+      >
+        {title}
+        <FiChevronDown className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      <h2 className="mb-4 hidden text-sm font-semibold text-white sm:block">{title}</h2>
+      <ul className={`${isOpen ? 'block' : 'hidden'} space-y-1 pb-3 text-sm sm:block sm:space-y-3 sm:pb-0`}>
+        {children}
+      </ul>
+    </section>
   )
 }
 
-const SocialLink = ({ icon, href, title }) => (
-  <a 
-    href={href}
-    title={title}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="w-10 h-10 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all duration-300 hover:scale-110"
-  >
-    {icon}
-  </a>
-)
-
-const FooterLink = ({ to, children, className = '' }) => (
+const FooterLink = ({ to, children }) => (
   <li>
-    <Link 
-      to={to}
-      className={`text-slate-500 hover:text-primary-400 transition-colors duration-200 ${className}`}
-    >
+    <Link to={to} className="block py-1.5 text-slate-300 transition-colors hover:text-white sm:py-0">
       {children}
     </Link>
   </li>

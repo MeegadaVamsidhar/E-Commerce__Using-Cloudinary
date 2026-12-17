@@ -1,5 +1,6 @@
 const asyncHandler = require('express-async-handler');
 const User = require('../models/User');
+const { isMasterAdmin } = require('../config/authorization');
 
 // @desc   Get all users (admin)
 // @route  GET /api/users
@@ -40,6 +41,34 @@ const updateUser = asyncHandler(async (req, res) => {
   if (!user) {
     res.status(404);
     throw new Error('User not found');
+  }
+  if (req.body.role && !isMasterAdmin(req.user)) {
+    res.status(403);
+    throw new Error('Only the owner can change user roles');
+  }
+  if (
+    isMasterAdmin(user) &&
+    req.body.role &&
+    req.body.role !== 'admin'
+  ) {
+    res.status(403);
+    throw new Error('The owner role cannot be removed');
+  }
+  if (req.body.role && user.isSeller) {
+    res.status(400);
+    throw new Error('Seller accounts must be managed through seller approvals');
+  }
+  if (
+    req.body.role &&
+    !isMasterAdmin(user) &&
+    !['user', 'sales_admin'].includes(req.body.role)
+  ) {
+    res.status(400);
+    throw new Error('Users can only be assigned customer or sales admin roles');
+  }
+  if (req.body.role === 'admin' && !isMasterAdmin(user)) {
+    res.status(400);
+    throw new Error('The owner role cannot be assigned');
   }
   user.role = req.body.role || user.role;
   user.name = req.body.name || user.name;
