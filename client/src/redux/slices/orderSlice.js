@@ -17,7 +17,7 @@ export const placeOrder = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const fetchUserOrders = createAsyncThunk(
@@ -29,7 +29,7 @@ export const fetchUserOrders = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to fetch orders'));
     }
-  }
+  },
 );
 
 export const fetchOrder = createAsyncThunk(
@@ -41,7 +41,7 @@ export const fetchOrder = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Order not found'));
     }
-  }
+  },
 );
 
 const initialState = {

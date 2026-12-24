@@ -2,7 +2,12 @@ const mongoose = require('mongoose');
 
 const addressSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
     label: { type: String, required: true, trim: true, maxlength: 40 },
     recipientName: { type: String, required: true, trim: true, maxlength: 80 },
     street: { type: String, required: true, trim: true, maxlength: 160 },
@@ -13,7 +18,7 @@ const addressSchema = new mongoose.Schema(
     phone: { type: String, required: true, trim: true, maxlength: 20 },
     isDefault: { type: Boolean, default: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 addressSchema.index({ user: 1, isDefault: -1 });

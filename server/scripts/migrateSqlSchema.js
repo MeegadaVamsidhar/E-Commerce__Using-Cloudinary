@@ -21,7 +21,9 @@ async function migrateSqlSchema() {
     await pool.request().batch(migrationSql);
   }
 
-  console.log(`Applied ${migrationFiles.length} ShopNova SQL Server schema migrations.`);
+  console.log(
+    `Applied ${migrationFiles.length} ShopNova SQL Server schema migrations.`,
+  );
 }
 
 migrateSqlSchema()

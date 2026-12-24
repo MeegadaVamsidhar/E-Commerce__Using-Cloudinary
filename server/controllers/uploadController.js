@@ -4,7 +4,10 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { isMediaReferenced, deleteUnreferencedMedia } = require('../utils/cloudinaryMedia');
+const {
+  isMediaReferenced,
+  deleteUnreferencedMedia,
+} = require('../utils/cloudinaryMedia');
 
 const UPLOADS_DIRECTORY = path.join(__dirname, '../uploads');
 const IMAGE_MAX_SIZE = 10 * 1024 * 1024;
@@ -22,7 +25,10 @@ const diskStorage = multer.diskStorage({
     callback(null, UPLOADS_DIRECTORY);
   },
   filename: (request, file, callback) => {
-    callback(null, `${Date.now()}-${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`);
+    callback(
+      null,
+      `${Date.now()}-${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`,
+    );
   },
 });
 
@@ -50,17 +56,22 @@ function createFileFilter(allowedTypes, errorMessage) {
 
 const imageFileFilter = createFileFilter(
   IMAGE_TYPES,
-  'Only image files (JPEG, JPG, PNG, WebP, GIF) are allowed'
+  'Only image files (JPEG, JPG, PNG, WebP, GIF) are allowed',
 );
 
 const videoFileFilter = (request, file, callback) => {
-  const extensionMatches = VIDEO_EXTENSIONS.has(path.extname(file.originalname).toLowerCase());
+  const extensionMatches = VIDEO_EXTENSIONS.has(
+    path.extname(file.originalname).toLowerCase(),
+  );
   const mimeTypeMatches = file.mimetype.startsWith('video/');
 
   if (extensionMatches && mimeTypeMatches) {
     callback(null, true);
   } else {
-    callback(new Error('Only video files (MP4, MOV, AVI, WebM, MKV) are allowed'), false);
+    callback(
+      new Error('Only video files (MP4, MOV, AVI, WebM, MKV) are allowed'),
+      false,
+    );
   }
 };
 
@@ -93,7 +104,7 @@ function uploadToCloudinaryVideo(filePath, options = {}) {
       (error, result) => {
         if (error) reject(error);
         else resolve(result);
-      }
+      },
     );
   });
 }
@@ -167,9 +178,8 @@ const uploadSingleImage = asyncHandler(async (request, response) => {
     throw new Error('No image file was provided for upload');
   }
 
-  const result = await uploadLocalFile(
-    request.file,
-    (filePath) => uploadToCloudinary(filePath, PRODUCT_IMAGE_OPTIONS)
+  const result = await uploadLocalFile(request.file, (filePath) =>
+    uploadToCloudinary(filePath, PRODUCT_IMAGE_OPTIONS),
   );
 
   response.json({
@@ -188,15 +198,20 @@ const uploadMultipleImages = asyncHandler(async (request, response) => {
   const uploadedFiles = [];
   try {
     for (const file of request.files) {
-      const result = await uploadLocalFile(
-        file,
-        (filePath) => uploadToCloudinary(filePath, PRODUCT_IMAGE_OPTIONS)
+      const result = await uploadLocalFile(file, (filePath) =>
+        uploadToCloudinary(filePath, PRODUCT_IMAGE_OPTIONS),
       );
-      uploadedFiles.push({ public_id: result.public_id, url: result.secure_url });
+      uploadedFiles.push({
+        public_id: result.public_id,
+        url: result.secure_url,
+      });
     }
   } catch (error) {
     await deleteUnreferencedMedia(
-      uploadedFiles.map((file) => ({ publicId: file.public_id, resourceType: 'image' }))
+      uploadedFiles.map((file) => ({
+        publicId: file.public_id,
+        resourceType: 'image',
+      })),
     );
     throw error;
   } finally {
@@ -212,9 +227,8 @@ const uploadVideoFile = asyncHandler(async (request, response) => {
     throw new Error('No video file was provided for upload');
   }
 
-  const result = await uploadLocalFile(
-    request.file,
-    (filePath) => uploadToCloudinaryVideo(filePath, VIDEO_UPLOAD_OPTIONS)
+  const result = await uploadLocalFile(request.file, (filePath) =>
+    uploadToCloudinaryVideo(filePath, VIDEO_UPLOAD_OPTIONS),
   );
 
   const videoThumbnailUrl = cloudinary.url(result.public_id, {
@@ -239,15 +253,16 @@ const uploadAvatar = asyncHandler(async (request, response) => {
     throw new Error('No avatar file was provided for upload');
   }
 
-  const result = await uploadLocalFile(
-    request.file,
-    (filePath) => uploadToCloudinary(filePath, AVATAR_UPLOAD_OPTIONS)
+  const result = await uploadLocalFile(request.file, (filePath) =>
+    uploadToCloudinary(filePath, AVATAR_UPLOAD_OPTIONS),
   );
 
   const User = require('../models/User');
   const currentUser = await User.findById(request.user._id);
   if (!currentUser) {
-    await deleteUnreferencedMedia([{ publicId: result.public_id, resourceType: 'image' }]);
+    await deleteUnreferencedMedia([
+      { publicId: result.public_id, resourceType: 'image' },
+    ]);
     response.status(404);
     throw new Error('User account not found.');
   }
@@ -256,11 +271,15 @@ const uploadAvatar = asyncHandler(async (request, response) => {
   try {
     await currentUser.save();
   } catch (error) {
-    await deleteUnreferencedMedia([{ publicId: result.public_id, resourceType: 'image' }]);
+    await deleteUnreferencedMedia([
+      { publicId: result.public_id, resourceType: 'image' },
+    ]);
     throw error;
   }
   if (previousAvatar) {
-    await deleteUnreferencedMedia([{ publicId: previousAvatar, resourceType: 'image' }]);
+    await deleteUnreferencedMedia([
+      { publicId: previousAvatar, resourceType: 'image' },
+    ]);
   }
 
   response.json({ success: true, avatar: currentUser.avatar });
@@ -275,7 +294,9 @@ const deleteFile = asyncHandler(async (request, response) => {
   }
   if (await isMediaReferenced(public_id)) {
     response.status(409);
-    throw new Error('This media is still used by a product, category, or account.');
+    throw new Error(
+      'This media is still used by a product, category, or account.',
+    );
   }
 
   const deletionResult = await cloudinary.uploader.destroy(public_id, {

@@ -5,7 +5,11 @@ const AuthProfileError = ({ message }) => (
       <p className="text-slate-400 mb-6">
         {message || 'Your account profile could not be loaded.'}
       </p>
-      <button type="button" className="btn-primary px-6 py-3" onClick={() => window.location.reload()}>
+      <button
+        type="button"
+        className="btn-primary px-6 py-3"
+        onClick={() => window.location.reload()}
+      >
         Retry
       </button>
     </div>

@@ -2,7 +2,10 @@ const crypto = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
-const { isMasterAdmin } = require('../config/authorization');
+const {
+  isMasterAdmin,
+  MASTER_ADMIN_EMAIL,
+} = require('../config/authorization');
 const { isEmailConfigured, sendEmail } = require('../utils/sendEmail');
 
 const PASSWORD_MIN_LENGTH = 8;
@@ -19,15 +22,19 @@ function hashEmailCode(code) {
 }
 
 function isValidEmail(email) {
-  return typeof email === 'string' &&
+  return (
+    typeof email === 'string' &&
     email.length <= 320 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  );
 }
 
 function isValidPassword(password) {
-  return typeof password === 'string' &&
+  return (
+    typeof password === 'string' &&
     password.length >= PASSWORD_MIN_LENGTH &&
-    Buffer.byteLength(password, 'utf8') <= PASSWORD_MAX_BYTES;
+    Buffer.byteLength(password, 'utf8') <= PASSWORD_MAX_BYTES
+  );
 }
 
 function emailCodeHtml(code, purpose) {
@@ -101,10 +108,17 @@ async function consumeEmailCode(filter, code, purpose) {
   const expectedHash = hashEmailCode(code);
   const expected = Buffer.from(expectedHash, 'hex');
   const stored = Buffer.from(user.emailOtpHash, 'hex');
-  if (expected.length !== stored.length || !crypto.timingSafeEqual(expected, stored)) {
+  if (
+    expected.length !== stored.length ||
+    !crypto.timingSafeEqual(expected, stored)
+  ) {
     await User.updateOne(
-      { _id: user._id, emailOtpHash: user.emailOtpHash, emailOtpAttempts: { $lt: MAX_EMAIL_CODE_ATTEMPTS } },
-      { $inc: { emailOtpAttempts: 1 } }
+      {
+        _id: user._id,
+        emailOtpHash: user.emailOtpHash,
+        emailOtpAttempts: { $lt: MAX_EMAIL_CODE_ATTEMPTS },
+      },
+      { $inc: { emailOtpAttempts: 1 } },
     );
     return { error: 'The verification code is invalid or expired.' };
   }
@@ -125,7 +139,7 @@ async function consumeEmailCode(filter, code, purpose) {
         emailOtpAttempts: 1,
       },
     },
-    { new: true }
+    { new: true },
   );
   return consumedUser
     ? { user: consumedUser }
@@ -137,12 +151,15 @@ async function respondWithSession(user, res) {
     try {
       await issueEmailCode(user, 'mfa');
     } catch (error) {
-      if (!['EMAIL_NOT_CONFIGURED', 'EMAIL_DELIVERY_FAILED'].includes(error.code)) {
+      if (
+        !['EMAIL_NOT_CONFIGURED', 'EMAIL_DELIVERY_FAILED'].includes(error.code)
+      ) {
         throw error;
       }
       console.error('Email MFA code delivery failed.', error.code);
       return res.status(503).json({
-        message: 'A verification code could not be sent. Check email configuration and try again.',
+        message:
+          'A verification code could not be sent. Check email configuration and try again.',
       });
     }
     return res.json({ mfaRequired: true, email: user.email });
@@ -170,10 +187,17 @@ const formatUserResponse = (user) => ({
 exports.register = async (req, res, next) => {
   try {
     const { name, email, password, requestedRole = 'user' } = req.body;
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const normalizedEmail =
+      typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) {
-      return res.status(400).json({ message: 'Name must be between 2 and 80 characters.' });
+    if (
+      typeof name !== 'string' ||
+      name.trim().length < 2 ||
+      name.trim().length > 80
+    ) {
+      return res
+        .status(400)
+        .json({ message: 'Name must be between 2 and 80 characters.' });
     }
     if (
       !normalizedEmail ||
@@ -188,7 +212,9 @@ exports.register = async (req, res, next) => {
       });
     }
     if (!['user', 'admin'].includes(requestedRole)) {
-      return res.status(400).json({ message: 'Requested account type is invalid.' });
+      return res
+        .status(400)
+        .json({ message: 'Requested account type is invalid.' });
     }
 
     const existingUser = await User.exists({ email: normalizedEmail });
@@ -204,9 +230,41 @@ exports.register = async (req, res, next) => {
       email: normalizedEmail,
       password,
       adminRequestStatus,
-      adminRequestedAt: adminRequestStatus === 'pending' ? new Date() : undefined,
+      adminRequestedAt:
+        adminRequestStatus === 'pending' ? new Date() : undefined,
     });
-
+    if (adminRequestStatus === 'pending') {
+      try {
+        const htmlEntities = {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        };
+        const escapeHtml = (value) =>
+          String(value).replace(/[&<>"']/g, (char) => htmlEntities[char]);
+        const clientUrl = process.env.CLIENT_URL?.split(',')[0].trim();
+        const reviewUrl = clientUrl
+          ? new URL('/admin/users', clientUrl).toString()
+          : '';
+        const html = [
+          '<p>A sales admin access request is pending.</p>',
+          `<p>Name: ${escapeHtml(user.name)}</p>`,
+          `<p>Email: ${escapeHtml(user.email)}</p>`,
+          reviewUrl
+            ? `<p><a href="${escapeHtml(reviewUrl)}">Review requests</a></p>`
+            : '',
+        ].join('');
+        await sendEmail({
+          to: MASTER_ADMIN_EMAIL,
+          subject: 'Sales admin access request',
+          html,
+        });
+      } catch (error) {
+        console.error('Sales admin request email failed:', error.message);
+      }
+    }
     return res.status(201).json({
       token: generateToken(user._id, user.authVersion),
       user: formatUserResponse(user),
@@ -224,10 +282,13 @@ exports.register = async (req, res, next) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const normalizedEmail =
+      typeof email === 'string' ? email.trim().toLowerCase() : '';
 
     if (!normalizedEmail || typeof password !== 'string' || !password) {
-      return res.status(400).json({ message: 'Enter your email and password.' });
+      return res
+        .status(400)
+        .json({ message: 'Enter your email and password.' });
     }
 
     const user = await User.findOne({ email: normalizedEmail });
@@ -243,12 +304,17 @@ exports.login = async (req, res, next) => {
 
 exports.startEmailOtp = async (req, res, next) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
     if (!isValidEmail(email)) {
       return res.status(400).json({ message: 'Enter a valid email address.' });
     }
     if (!isEmailConfigured()) {
-      return res.status(503).json({ message: 'Email sign-in is not configured.' });
+      return res
+        .status(503)
+        .json({ message: 'Email sign-in is not configured.' });
     }
 
     const user = await User.findOne({ email });
@@ -256,14 +322,23 @@ exports.startEmailOtp = async (req, res, next) => {
       try {
         await issueEmailCode(user, 'signin');
       } catch (error) {
-        if (!['EMAIL_NOT_CONFIGURED', 'EMAIL_DELIVERY_FAILED'].includes(error.code)) {
+        if (
+          !['EMAIL_NOT_CONFIGURED', 'EMAIL_DELIVERY_FAILED'].includes(
+            error.code,
+          )
+        ) {
           return next(error);
         }
         console.error('Email sign-in code delivery failed.', error.code);
-        return res.status(503).json({ message: 'Email sign-in is temporarily unavailable.' });
+        return res
+          .status(503)
+          .json({ message: 'Email sign-in is temporarily unavailable.' });
       }
     }
-    return res.json({ message: 'If an account exists for this email, a sign-in code has been sent.' });
+    return res.json({
+      message:
+        'If an account exists for this email, a sign-in code has been sent.',
+    });
   } catch (error) {
     return next(error);
   }
@@ -271,7 +346,10 @@ exports.startEmailOtp = async (req, res, next) => {
 
 exports.verifyEmailOtp = async (req, res, next) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
     if (!isValidEmail(email)) {
       return res.status(400).json({ message: 'Enter a valid email address.' });
     }
@@ -290,14 +368,17 @@ exports.verifyEmailOtp = async (req, res, next) => {
 
 exports.verifyEmailMfa = async (req, res, next) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
     if (!isValidEmail(email)) {
       return res.status(400).json({ message: 'Enter a valid email address.' });
     }
     const result = await consumeEmailCode(
       { email, emailMfaEnabled: true },
       req.body?.code,
-      'mfa'
+      'mfa',
     );
     if (!result.user) return res.status(401).json({ message: result.error });
 
@@ -315,10 +396,16 @@ exports.startEmailMfaUpdate = async (req, res, next) => {
   try {
     const { enabled } = req.body || {};
     if (typeof enabled !== 'boolean') {
-      return res.status(400).json({ message: 'Choose whether email MFA should be enabled.' });
+      return res
+        .status(400)
+        .json({ message: 'Choose whether email MFA should be enabled.' });
     }
     if (enabled === Boolean(req.user.emailMfaEnabled)) {
-      return res.status(409).json({ message: `Email MFA is already ${enabled ? 'enabled' : 'disabled'}.` });
+      return res
+        .status(409)
+        .json({
+          message: `Email MFA is already ${enabled ? 'enabled' : 'disabled'}.`,
+        });
     }
 
     const purpose = enabled ? 'enable_mfa' : 'disable_mfa';
@@ -330,7 +417,11 @@ exports.startEmailMfaUpdate = async (req, res, next) => {
     }
     if (error.code === 'EMAIL_DELIVERY_FAILED') {
       console.error('Email MFA setup code delivery failed.', error.code);
-      return res.status(503).json({ message: 'A verification code could not be sent. Try again later.' });
+      return res
+        .status(503)
+        .json({
+          message: 'A verification code could not be sent. Try again later.',
+        });
     }
     return next(error);
   }
@@ -340,7 +431,9 @@ exports.confirmEmailMfaUpdate = async (req, res, next) => {
   try {
     const { enabled, code } = req.body || {};
     if (typeof enabled !== 'boolean') {
-      return res.status(400).json({ message: 'Choose whether email MFA should be enabled.' });
+      return res
+        .status(400)
+        .json({ message: 'Choose whether email MFA should be enabled.' });
     }
     const purpose = enabled ? 'enable_mfa' : 'disable_mfa';
     const result = await consumeEmailCode({ _id: req.user._id }, code, purpose);
@@ -356,15 +449,23 @@ exports.confirmEmailMfaUpdate = async (req, res, next) => {
 
 exports.requestPasswordReset = async (req, res, next) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
     if (!isValidEmail(email)) {
       return res.status(400).json({ message: 'Enter a valid email address.' });
     }
     if (!isEmailConfigured() || !process.env.CLIENT_URL) {
-      return res.status(503).json({ message: 'Password recovery email is not configured.' });
+      return res
+        .status(503)
+        .json({ message: 'Password recovery email is not configured.' });
     }
 
-    const user = await User.findOne({ email, password: { $exists: true, $ne: null } });
+    const user = await User.findOne({
+      email,
+      password: { $exists: true, $ne: null },
+    });
     if (user) {
       const token = crypto.randomBytes(32).toString('hex');
       const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -374,7 +475,10 @@ exports.requestPasswordReset = async (req, res, next) => {
 
       try {
         const clientUrl = process.env.CLIENT_URL.split(',')[0].trim();
-        const resetUrl = new URL('reset-password', `${clientUrl.replace(/\/+$/, '')}/`);
+        const resetUrl = new URL(
+          'reset-password',
+          `${clientUrl.replace(/\/+$/, '')}/`,
+        );
         resetUrl.searchParams.set('token', token);
         const safeUrl = resetUrl.toString().replace(/&/g, '&amp;');
         await sendEmail({
@@ -385,13 +489,24 @@ exports.requestPasswordReset = async (req, res, next) => {
       } catch (error) {
         await User.updateOne(
           { _id: user._id, passwordResetTokenHash: tokenHash },
-          { $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } }
+          { $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
         );
-        console.error('Password reset email delivery failed.', error.code || 'EMAIL_DELIVERY_ERROR');
-        return res.status(503).json({ message: 'Password recovery email could not be sent. Try again later.' });
+        console.error(
+          'Password reset email delivery failed.',
+          error.code || 'EMAIL_DELIVERY_ERROR',
+        );
+        return res
+          .status(503)
+          .json({
+            message:
+              'Password recovery email could not be sent. Try again later.',
+          });
       }
     }
-    return res.json({ message: 'If an account exists for this email, password reset instructions have been sent.' });
+    return res.json({
+      message:
+        'If an account exists for this email, password reset instructions have been sent.',
+    });
   } catch (error) {
     return next(error);
   }
@@ -401,10 +516,16 @@ exports.resetPassword = async (req, res, next) => {
   try {
     const { token, newPassword } = req.body || {};
     if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
-      return res.status(400).json({ message: 'Password reset token is invalid or expired.' });
+      return res
+        .status(400)
+        .json({ message: 'Password reset token is invalid or expired.' });
     }
     if (!isValidPassword(newPassword)) {
-      return res.status(400).json({ message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.` });
+      return res
+        .status(400)
+        .json({
+          message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
+        });
     }
 
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -414,14 +535,19 @@ exports.resetPassword = async (req, res, next) => {
         passwordResetExpiresAt: { $gt: new Date() },
       },
       { $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 } },
-      { new: true }
+      { new: true },
     );
-    if (!user) return res.status(400).json({ message: 'Password reset token is invalid or expired.' });
+    if (!user)
+      return res
+        .status(400)
+        .json({ message: 'Password reset token is invalid or expired.' });
 
     user.password = newPassword;
     user.authVersion = (user.authVersion || 0) + 1;
     await user.save();
-    return res.json({ message: 'Password reset successfully. You can now sign in.' });
+    return res.json({
+      message: 'Password reset successfully. You can now sign in.',
+    });
   } catch (error) {
     return next(error);
   }
@@ -431,10 +557,14 @@ exports.googleLogin = async (req, res, next) => {
   try {
     const { credential } = req.body || {};
     if (!process.env.GOOGLE_CLIENT_ID) {
-      return res.status(503).json({ message: 'Google sign-in is not configured.' });
+      return res
+        .status(503)
+        .json({ message: 'Google sign-in is not configured.' });
     }
     if (typeof credential !== 'string' || credential.length > 10000) {
-      return res.status(400).json({ message: 'A valid Google credential is required.' });
+      return res
+        .status(400)
+        .json({ message: 'A valid Google credential is required.' });
     }
 
     let payload;
@@ -446,13 +576,25 @@ exports.googleLogin = async (req, res, next) => {
       });
       payload = ticket.getPayload();
     } catch (error) {
-      if (['ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT'].includes(error.code)) {
-        return res.status(503).json({ message: 'Google sign-in verification is temporarily unavailable.' });
+      if (
+        ['ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT'].includes(
+          error.code,
+        )
+      ) {
+        return res
+          .status(503)
+          .json({
+            message: 'Google sign-in verification is temporarily unavailable.',
+          });
       }
-      return res.status(401).json({ message: 'Google sign-in could not verify your account.' });
+      return res
+        .status(401)
+        .json({ message: 'Google sign-in could not verify your account.' });
     }
     if (!payload?.sub || !payload.email || payload.email_verified !== true) {
-      return res.status(401).json({ message: 'Google must provide a verified email address.' });
+      return res
+        .status(401)
+        .json({ message: 'Google must provide a verified email address.' });
     }
 
     const email = payload.email.trim().toLowerCase();
@@ -460,10 +602,16 @@ exports.googleLogin = async (req, res, next) => {
     if (!user) {
       user = await User.findOne({ email });
       if (user?.googleId && user.googleId !== payload.sub) {
-        return res.status(409).json({ message: 'This email is already linked to another Google account.' });
+        return res
+          .status(409)
+          .json({
+            message: 'This email is already linked to another Google account.',
+          });
       }
       if (!user) {
-        const name = String(payload.name || email.split('@')[0]).trim().slice(0, 80);
+        const name = String(payload.name || email.split('@')[0])
+          .trim()
+          .slice(0, 80);
         user = new User({
           name: name || email.split('@')[0],
           email,
@@ -501,8 +649,13 @@ exports.updateProfile = async (req, res, next) => {
     if (name !== undefined) user.name = name;
     if (avatar !== undefined) user.avatar = avatar;
     if (newPassword !== undefined) {
-      if (user.password && !(await user.comparePassword(currentPassword || ''))) {
-        return res.status(401).json({ message: 'Current password is incorrect.' });
+      if (
+        user.password &&
+        !(await user.comparePassword(currentPassword || ''))
+      ) {
+        return res
+          .status(401)
+          .json({ message: 'Current password is incorrect.' });
       }
       user.password = newPassword;
     }

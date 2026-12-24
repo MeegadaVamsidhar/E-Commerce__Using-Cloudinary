@@ -2,7 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { FiArrowLeft, FiSave } from 'react-icons/fi';
-import { createProduct, updateProduct, fetchAdminProducts } from '../../redux/slices/adminSlice';
+import {
+  createProduct,
+  updateProduct,
+  fetchAdminProducts,
+} from '../../redux/slices/adminSlice';
 import { fetchCategories } from '../../redux/slices/productSlice';
 import FileUpload from '../../components/common/FileUpload';
 import toast from 'react-hot-toast';
@@ -53,7 +57,10 @@ const AdminProductForm = () => {
           stock: existingProduct.stock,
           isFeatured: existingProduct.isFeatured,
           tags: existingProduct.tags?.join(', ') || '',
-          specificationsText: existingProduct.specifications?.map((spec) => `${spec.name}: ${spec.value}`).join('\n') || '',
+          specificationsText:
+            existingProduct.specifications
+              ?.map((spec) => `${spec.name}: ${spec.value}`)
+              .join('\n') || '',
           images: existingProduct.images || [],
           videos: existingProduct.videos || [],
         });
@@ -80,11 +87,17 @@ const AdminProductForm = () => {
   };
 
   const handleImagesUploaded = (uploadedImages) => {
-    setForm((prev) => ({ ...prev, images: [...prev.images, ...uploadedImages] }));
+    setForm((prev) => ({
+      ...prev,
+      images: [...prev.images, ...uploadedImages],
+    }));
   };
 
   const handleVideosUploaded = (uploadedVideos) => {
-    setForm((prev) => ({ ...prev, videos: [...prev.videos, ...uploadedVideos] }));
+    setForm((prev) => ({
+      ...prev,
+      videos: [...prev.videos, ...uploadedVideos],
+    }));
   };
 
   const removeImage = (index) => {
@@ -104,7 +117,12 @@ const AdminProductForm = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.name.trim() || !form.description.trim() || !form.price || !form.stock) {
+    if (
+      !form.name.trim() ||
+      !form.description.trim() ||
+      !form.price ||
+      !form.stock
+    ) {
       return toast.error('Please fill in all required fields');
     }
     if (form.images.length === 0) {
@@ -126,7 +144,10 @@ const AdminProductForm = () => {
           const separator = line.indexOf(':');
           return separator < 1
             ? null
-            : { name: line.slice(0, separator).trim(), value: line.slice(separator + 1).trim() };
+            : {
+                name: line.slice(0, separator).trim(),
+                value: line.slice(separator + 1).trim(),
+              };
         })
         .filter((specification) => specification?.name && specification.value),
     };
@@ -142,20 +163,35 @@ const AdminProductForm = () => {
   };
 
   const discountPercent =
-    form.originalPrice && form.price && Number(form.originalPrice) > Number(form.price)
+    form.originalPrice &&
+    form.price &&
+    Number(form.originalPrice) > Number(form.price)
       ? Math.round(
-          ((Number(form.originalPrice) - Number(form.price)) / Number(form.originalPrice)) * 100
+          ((Number(form.originalPrice) - Number(form.price)) /
+            Number(form.originalPrice)) *
+            100,
         )
       : 0;
 
   return (
     <div className="min-h-screen pt-24 pb-16 px-4">
       <div className="max-w-3xl mx-auto">
-        <PageHeader isEditing={isEditing} onBack={() => navigate('/admin/products')} />
+        <PageHeader
+          isEditing={isEditing}
+          onBack={() => navigate('/admin/products')}
+        />
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          <BasicInfoSection form={form} onChange={handleChange} categories={categories} />
-          <PricingSection form={form} onChange={handleChange} discountPercent={discountPercent} />
+          <BasicInfoSection
+            form={form}
+            onChange={handleChange}
+            categories={categories}
+          />
+          <PricingSection
+            form={form}
+            onChange={handleChange}
+            discountPercent={discountPercent}
+          />
           <ImagesSection
             images={form.images}
             onUploaded={handleImagesUploaded}
@@ -230,7 +266,11 @@ function BasicInfoSection({ form, onChange, categories }) {
             className="input-field"
           >
             {categories.map((category) => (
-              <option key={category._id || category.slug} value={category.name} style={DARK_BG}>
+              <option
+                key={category._id || category.slug}
+                value={category.name}
+                style={DARK_BG}
+              >
                 {category.name}
               </option>
             ))}
@@ -323,7 +363,9 @@ function PricingSection({ form, onChange, discountPercent }) {
       </div>
 
       {discountPercent > 0 && (
-        <p className="text-emerald-400 text-sm">Discount: {discountPercent}% off</p>
+        <p className="text-emerald-400 text-sm">
+          Discount: {discountPercent}% off
+        </p>
       )}
     </div>
   );
@@ -352,7 +394,9 @@ function ImagesSection({ images, onUploaded, onRemove }) {
 function VideosSection({ videos, onUploaded, onRemove }) {
   return (
     <div className="glass-card p-6">
-      <h2 className="text-white font-semibold mb-4">Product Videos (Optional)</h2>
+      <h2 className="text-white font-semibold mb-4">
+        Product Videos (Optional)
+      </h2>
       <FileUpload
         type="video"
         multiple
@@ -369,7 +413,11 @@ function VideosSection({ videos, onUploaded, onRemove }) {
 
 function SubmitButton({ loading, isEditing }) {
   return (
-    <button type="submit" disabled={loading} className="btn-primary w-full py-4 text-base disabled:opacity-60">
+    <button
+      type="submit"
+      disabled={loading}
+      className="btn-primary w-full py-4 text-base disabled:opacity-60"
+    >
       {loading ? (
         <span className="flex items-center justify-center gap-2">
           <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

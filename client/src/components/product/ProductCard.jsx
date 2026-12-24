@@ -1,48 +1,60 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
-import { FiBarChart2, FiHeart, FiStar, FiUsers } from 'react-icons/fi'
-import { toggleWishlist } from '../../redux/slices/wishlistSlice'
-import { MAX_COMPARE_PRODUCTS, toggleCompare } from '../../redux/slices/compareSlice'
-import { formatPrice, truncate } from '../../utils/helpers'
-import toast from 'react-hot-toast'
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { FiBarChart2, FiHeart, FiStar, FiUsers } from 'react-icons/fi';
+import { toggleWishlist } from '../../redux/slices/wishlistSlice';
+import {
+  MAX_COMPARE_PRODUCTS,
+  toggleCompare,
+} from '../../redux/slices/compareSlice';
+import { formatPrice, truncate } from '../../utils/helpers';
+import toast from 'react-hot-toast';
 
 const ProductCard = ({ product }) => {
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
-  const { user } = useSelector((state) => state.auth)
-  const { products: wishlistProducts } = useSelector((state) => state.wishlist)
-  const { ids: compareIds } = useSelector((state) => state.compare)
-  const [imgError, setImgError] = useState(false)
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { user } = useSelector((state) => state.auth);
+  const { products: wishlistProducts } = useSelector((state) => state.wishlist);
+  const { ids: compareIds } = useSelector((state) => state.compare);
+  const [imgError, setImgError] = useState(false);
 
-  const isWishlisted = wishlistProducts.some((item) => item._id === product._id)
-  const isCompared = compareIds.includes(product._id)
-  const discountPercent = product.lowestPrice > 0 && product.highestPrice > product.lowestPrice
-    ? Math.round(((product.highestPrice - product.lowestPrice) / product.highestPrice) * 100)
-    : 0
-  const imageUrl = product.images?.[0]?.url
+  const isWishlisted = wishlistProducts.some(
+    (item) => item._id === product._id,
+  );
+  const isCompared = compareIds.includes(product._id);
+  const discountPercent =
+    product.lowestPrice > 0 && product.highestPrice > product.lowestPrice
+      ? Math.round(
+          ((product.highestPrice - product.lowestPrice) /
+            product.highestPrice) *
+            100,
+        )
+      : 0;
+  const imageUrl = product.images?.[0]?.url;
 
   const handleWishlist = (event) => {
-    event.preventDefault()
-    event.stopPropagation()
+    event.preventDefault();
+    event.stopPropagation();
     if (!user) {
-      toast.error('Please log in to save items')
-      navigate('/login')
-      return
+      toast.error('Please log in to save items');
+      navigate('/login');
+      return;
     }
-    dispatch(toggleWishlist(product._id))
-  }
+    dispatch(toggleWishlist(product._id));
+  };
 
   const handleCompare = (event) => {
-    event.preventDefault()
-    event.stopPropagation()
+    event.preventDefault();
+    event.stopPropagation();
     if (!isCompared && compareIds.length >= MAX_COMPARE_PRODUCTS) {
-      toast.error(`Compare up to ${MAX_COMPARE_PRODUCTS} products at a time.`)
-      return
+      toast.error(`Compare up to ${MAX_COMPARE_PRODUCTS} products at a time.`);
+      return;
     }
-    dispatch(toggleCompare(product._id))
-    toast.success(isCompared ? 'Removed from comparison.' : 'Added to comparison.')
-  }
+    dispatch(toggleCompare(product._id));
+    toast.success(
+      isCompared ? 'Removed from comparison.' : 'Added to comparison.',
+    );
+  };
 
   return (
     <article className="product-card marketplace-product-card group flex h-full flex-col overflow-hidden rounded-2xl">
@@ -103,7 +115,10 @@ const ProductCard = ({ product }) => {
         )}
       </div>
 
-      <Link to={`/products/${product._id}`} className="flex flex-1 flex-col p-4">
+      <Link
+        to={`/products/${product._id}`}
+        className="flex flex-1 flex-col p-4"
+      >
         <span className="badge-primary mb-2 inline-block w-fit text-[10px]">
           {product.category || 'Product'}
         </span>
@@ -113,20 +128,32 @@ const ProductCard = ({ product }) => {
         <div className="mb-3 flex items-center gap-1.5">
           <FiStar
             size={12}
-            className={product.avgRating >= 4 ? 'fill-amber-400 text-amber-400' : 'text-amber-400'}
+            className={
+              product.avgRating >= 4
+                ? 'fill-amber-400 text-amber-400'
+                : 'text-amber-400'
+            }
           />
-          <span className="text-xs font-medium text-amber-400">{product.avgRating?.toFixed(1) || '0.0'}</span>
-          <span className="text-xs text-slate-500">({product.totalReviews || 0})</span>
+          <span className="text-xs font-medium text-amber-400">
+            {product.avgRating?.toFixed(1) || '0.0'}
+          </span>
+          <span className="text-xs text-slate-500">
+            ({product.totalReviews || 0})
+          </span>
         </div>
         <div className="mt-auto flex items-baseline gap-2">
-          <p className="text-lg font-bold text-white">{formatPrice(product.lowestPrice)}</p>
+          <p className="text-lg font-bold text-white">
+            {formatPrice(product.lowestPrice)}
+          </p>
           {product.highestPrice > product.lowestPrice && (
-            <p className="text-xs text-slate-500 line-through">{formatPrice(product.highestPrice)}</p>
+            <p className="text-xs text-slate-500 line-through">
+              {formatPrice(product.highestPrice)}
+            </p>
           )}
         </div>
       </Link>
     </article>
-  )
-}
+  );
+};
 
-export default ProductCard
+export default ProductCard;

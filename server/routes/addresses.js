@@ -1,6 +1,11 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
-const { listAddresses, createAddress, updateAddress, deleteAddress } = require('../controllers/addressController');
+const {
+  listAddresses,
+  createAddress,
+  updateAddress,
+  deleteAddress,
+} = require('../controllers/addressController');
 
 const router = express.Router();
 router.use(protect);

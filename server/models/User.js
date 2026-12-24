@@ -3,31 +3,40 @@ const bcrypt = require('bcryptjs');
 
 const SALT_ROUNDS = 10;
 
-const bankDetailsSchema = new mongoose.Schema({
-  accountHolder: String,
-  accountNumber: String,
-  ifsc: String,
-  bankName: String,
-}, { _id: false });
-
-const sellerInfoSchema = new mongoose.Schema({
-  storeName: String,
-  storeDescription: String,
-  commissionRate: { type: Number, default: 10 },
-  bankDetails: bankDetailsSchema,
-  status: {
-    type: String,
-    enum: ['pending', 'approved', 'rejected'],
-    default: 'pending',
+const bankDetailsSchema = new mongoose.Schema(
+  {
+    accountHolder: String,
+    accountNumber: String,
+    ifsc: String,
+    bankName: String,
   },
-  appliedAt: Date,
-  approvedAt: Date,
-}, { _id: false });
+  { _id: false },
+);
 
-const avatarSchema = new mongoose.Schema({
-  public_id: String,
-  url: String,
-}, { _id: false });
+const sellerInfoSchema = new mongoose.Schema(
+  {
+    storeName: String,
+    storeDescription: String,
+    commissionRate: { type: Number, default: 10 },
+    bankDetails: bankDetailsSchema,
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'pending',
+    },
+    appliedAt: Date,
+    approvedAt: Date,
+  },
+  { _id: false },
+);
+
+const avatarSchema = new mongoose.Schema(
+  {
+    public_id: String,
+    url: String,
+  },
+  { _id: false },
+);
 
 const userSchema = new mongoose.Schema(
   {
@@ -71,7 +80,7 @@ const userSchema = new mongoose.Schema(
     isSeller: { type: Boolean, default: false },
     sellerInfo: sellerInfoSchema,
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 userSchema.pre('save', async function (next) {

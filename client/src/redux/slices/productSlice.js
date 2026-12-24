@@ -12,10 +12,12 @@ export const fetchProducts = createAsyncThunk(
       return data;
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || error.message || 'Failed to fetch products'
+        error.response?.data?.message ||
+          error.message ||
+          'Failed to fetch products',
       );
     }
-  }
+  },
 );
 
 export const fetchProduct = createAsyncThunk(
@@ -26,10 +28,10 @@ export const fetchProduct = createAsyncThunk(
       return data.product;
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || 'Product not found'
+        error.response?.data?.message || 'Product not found',
       );
     }
-  }
+  },
 );
 
 export const fetchFeatured = createAsyncThunk(
@@ -46,7 +48,7 @@ export const fetchFeatured = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || error.message);
     }
-  }
+  },
 );
 
 export const fetchCategories = createAsyncThunk(
@@ -55,13 +57,15 @@ export const fetchCategories = createAsyncThunk(
     try {
       const { data } = await api.get('/products/categories');
       if (!Array.isArray(data.categories)) {
-        throw new Error('The product categories API returned an invalid response.');
+        throw new Error(
+          'The product categories API returned an invalid response.',
+        );
       }
       return data.categories;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || error.message);
     }
-  }
+  },
 );
 
 const initialState = {

@@ -21,7 +21,7 @@ export const register = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const login = createAsyncThunk(
@@ -38,14 +38,15 @@ export const login = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const verifyEmailOtp = createAsyncThunk(
   'auth/verifyEmailOtp',
   async ({ email, code, purpose }, { rejectWithValue }) => {
     try {
-      const endpoint = purpose === 'mfa' ? '/auth/mfa/email/verify' : '/auth/email-otp/verify';
+      const endpoint =
+        purpose === 'mfa' ? '/auth/mfa/email/verify' : '/auth/email-otp/verify';
       const { data } = await api.post(endpoint, { email, code });
       localStorage.setItem(TOKEN_KEY, data.token);
       toast.success(`Welcome back, ${data.user.name}!`);
@@ -55,7 +56,7 @@ export const verifyEmailOtp = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const googleLogin = createAsyncThunk(
@@ -72,7 +73,7 @@ export const googleLogin = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const loadUser = createAsyncThunk(
@@ -87,9 +88,11 @@ export const loadUser = createAsyncThunk(
       if (error.response?.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
       }
-      return rejectWithValue(extractErrorMessage(error, 'Unable to restore your session.'));
+      return rejectWithValue(
+        extractErrorMessage(error, 'Unable to restore your session.'),
+      );
     }
-  }
+  },
 );
 
 export const updateProfile = createAsyncThunk(
@@ -104,7 +107,7 @@ export const updateProfile = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 const initialState = {

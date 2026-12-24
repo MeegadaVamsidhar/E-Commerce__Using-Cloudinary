@@ -14,7 +14,7 @@ export const fetchWishlist = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to load wishlist'));
     }
-  }
+  },
 );
 
 export const toggleWishlist = createAsyncThunk(
@@ -30,7 +30,7 @@ export const toggleWishlist = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 const initialState = {

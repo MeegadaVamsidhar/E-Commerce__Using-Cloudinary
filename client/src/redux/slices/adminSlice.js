@@ -16,7 +16,7 @@ export const fetchDashboardStats = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to load stats'));
     }
-  }
+  },
 );
 
 export const fetchAdminOrders = createAsyncThunk(
@@ -28,7 +28,7 @@ export const fetchAdminOrders = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to load orders'));
     }
-  }
+  },
 );
 
 export const updateOrderStatus = createAsyncThunk(
@@ -43,7 +43,7 @@ export const updateOrderStatus = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const fetchAdminProducts = createAsyncThunk(
@@ -55,7 +55,7 @@ export const fetchAdminProducts = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to load products'));
     }
-  }
+  },
 );
 
 export const createProduct = createAsyncThunk(
@@ -70,7 +70,7 @@ export const createProduct = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const updateProduct = createAsyncThunk(
@@ -85,7 +85,7 @@ export const updateProduct = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const deleteProduct = createAsyncThunk(
@@ -100,7 +100,7 @@ export const deleteProduct = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const fetchAdminUsers = createAsyncThunk(
@@ -112,7 +112,7 @@ export const fetchAdminUsers = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getMessage(error, 'Failed to load users'));
     }
-  }
+  },
 );
 
 // ─── Slice ─────────────────────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ const adminSlice = createSlice({
       .addCase(updateOrderStatus.fulfilled, (state, action) => {
         state.loading = false;
         const index = state.orders.findIndex(
-          (order) => order._id === action.payload._id
+          (order) => order._id === action.payload._id,
         );
         if (index !== -1) state.orders[index] = action.payload;
       })
@@ -189,7 +189,7 @@ const adminSlice = createSlice({
       .addCase(updateProduct.fulfilled, (state, action) => {
         state.loading = false;
         const index = state.products.findIndex(
-          (product) => product._id === action.payload._id
+          (product) => product._id === action.payload._id,
         );
         if (index !== -1) state.products[index] = action.payload;
       })
@@ -199,7 +199,7 @@ const adminSlice = createSlice({
       .addCase(deleteProduct.fulfilled, (state, action) => {
         state.loading = false;
         state.products = state.products.filter(
-          (product) => product._id !== action.payload
+          (product) => product._id !== action.payload,
         );
       })
       .addCase(deleteProduct.rejected, setRejected)

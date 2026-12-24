@@ -4,7 +4,9 @@ exports.getWishlist = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id).populate('wishlist');
     res.json({ products: user.wishlist || [] });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 };
 
 exports.toggleWishlist = async (req, res, next) => {
@@ -25,5 +27,7 @@ exports.toggleWishlist = async (req, res, next) => {
     await user.save();
     const updatedUser = await User.findById(req.user.id).populate('wishlist');
     res.json({ action, products: updatedUser.wishlist });
-  } catch (error) { next(error); }
+  } catch (error) {
+    next(error);
+  }
 };

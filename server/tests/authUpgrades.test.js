@@ -4,7 +4,11 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const test = require('node:test');
 const User = require('../models/User');
-const { googleLogin, resetPassword, verifyEmailOtp } = require('../controllers/authController');
+const {
+  googleLogin,
+  resetPassword,
+  verifyEmailOtp,
+} = require('../controllers/authController');
 
 async function runHandler(handler, request) {
   const result = { statusCode: 200, body: null, nextError: null };
@@ -31,15 +35,20 @@ test('password reset consumes its one-time token and increments the session vers
   const user = {
     _id: '507f1f77bcf86cd799439011',
     authVersion: 0,
-    save: async () => { saved = true; },
+    save: async () => {
+      saved = true;
+    },
   };
 
   try {
     User.findOneAndUpdate = async (filter, update) => {
-      assert.equal(filter.passwordResetTokenHash, require('node:crypto')
-        .createHash('sha256')
-        .update(rawToken)
-        .digest('hex'));
+      assert.equal(
+        filter.passwordResetTokenHash,
+        require('node:crypto')
+          .createHash('sha256')
+          .update(rawToken)
+          .digest('hex'),
+      );
       assert.ok(filter.passwordResetExpiresAt.$gt instanceof Date);
       assert.equal(update.$unset.passwordResetTokenHash, 1);
       assert.equal(update.$unset.passwordResetExpiresAt, 1);
@@ -63,7 +72,9 @@ test('Google login returns a configuration error without attempting token verifi
   const originalClientId = process.env.GOOGLE_CLIENT_ID;
   delete process.env.GOOGLE_CLIENT_ID;
   try {
-    const result = await runHandler(googleLogin, { body: { credential: 'ignored' } });
+    const result = await runHandler(googleLogin, {
+      body: { credential: 'ignored' },
+    });
     assert.equal(result.statusCode, 503);
     assert.match(result.body.message, /not configured/);
     assert.equal(result.nextError, null);

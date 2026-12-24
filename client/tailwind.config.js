@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
@@ -32,7 +29,7 @@ module.exports = {
         'fade-in': 'fade-in 0.5s ease-out',
         'slide-up': 'slide-up 0.6s ease-out',
         'slide-down': 'slide-down 0.3s ease-out',
-        'float': 'float 8s ease-in-out infinite',
+        float: 'float 8s ease-in-out infinite',
       },
       backdropBlur: {
         xs: '2px',
@@ -40,4 +37,4 @@ module.exports = {
     },
   },
   plugins: [],
-}
+};

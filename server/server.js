@@ -20,22 +20,24 @@ const errorHandler = require('./middleware/error');
 
 const app = express();
 
-const allowedOrigins = process.env.CLIENT_URL 
-  ? process.env.CLIENT_URL.split(',') 
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',')
   : ['http://localhost:5173', 'http://localhost:3000'];
 
-app.use(cors({
-  origin: function (origin, callback) {
-    if (!origin || allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+app.use(
+  cors({
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigins.indexOf(origin) !== -1) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+);
 
 app.use(compression());
 app.use(express.json({ limit: '10kb' }));
@@ -49,13 +51,13 @@ app.use(xss());
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
-  message: 'Too many authentication attempts, please try again later.'
+  message: 'Too many authentication attempts, please try again later.',
 });
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
-  message: 'Too many requests from this IP, please try again later.'
+  message: 'Too many requests from this IP, please try again later.',
 });
 
 app.use('/api/auth', authLimiter);
@@ -68,11 +70,11 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'development'
+    environment: process.env.NODE_ENV || 'development',
   });
 });
 
@@ -102,24 +104,29 @@ const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
 if (!MONGO_URI) {
-  console.error('FATAL ERROR: MONGO_URI is not defined in environment variables');
+  console.error(
+    'FATAL ERROR: MONGO_URI is not defined in environment variables',
+  );
   process.exit(1);
 }
 
 if (!process.env.JWT_SECRET) {
-  console.error('FATAL ERROR: JWT_SECRET is not defined in environment variables');
+  console.error(
+    'FATAL ERROR: JWT_SECRET is not defined in environment variables',
+  );
   process.exit(1);
 }
 
 mongoose.set('strictQuery', false);
-mongoose.connect(MONGO_URI)
+mongoose
+  .connect(MONGO_URI)
   .then(() => {
     console.log(`MongoDB Connected (${process.env.NODE_ENV || 'development'})`);
     app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   })
-  .catch(err => {
+  .catch((err) => {
     console.error('DB Connection Failed:', err.message);
-    process.exit(1); 
+    process.exit(1);
   });
 
 module.exports = app;

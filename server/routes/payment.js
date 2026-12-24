@@ -11,6 +11,10 @@ const {
 router.post('/stripe/create-intent', protect, createStripeIntent);
 router.post('/razorpay/create-order', protect, createRazorpayOrder);
 router.post('/razorpay/verify', protect, verifyRazorpayPayment);
-router.post('/stripe/webhook', express.raw({ type: 'application/json' }), stripeWebhook);
+router.post(
+  '/stripe/webhook',
+  express.raw({ type: 'application/json' }),
+  stripeWebhook,
+);
 
 module.exports = router;

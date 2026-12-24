@@ -1,21 +1,30 @@
 const mongoose = require('mongoose');
 
-const mediaSchema = new mongoose.Schema({
-  public_id: String,
-  url: String,
-}, { _id: false });
+const mediaSchema = new mongoose.Schema(
+  {
+    public_id: String,
+    url: String,
+  },
+  { _id: false },
+);
 
-const videoSchema = new mongoose.Schema({
-  public_id: String,
-  url: String,
-  thumbnail: String,
-  duration: Number,
-}, { _id: false });
+const videoSchema = new mongoose.Schema(
+  {
+    public_id: String,
+    url: String,
+    thumbnail: String,
+    duration: Number,
+  },
+  { _id: false },
+);
 
-const specificationSchema = new mongoose.Schema({
-  name: { type: String, required: true, trim: true },
-  value: { type: String, required: true, trim: true },
-}, { _id: false });
+const specificationSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    value: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
 
 const productGroupSchema = new mongoose.Schema(
   {
@@ -35,7 +44,7 @@ const productGroupSchema = new mongoose.Schema(
     avgRating: { type: Number, default: 0 },
     totalReviews: { type: Number, default: 0 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 productGroupSchema.virtual('sellers', {

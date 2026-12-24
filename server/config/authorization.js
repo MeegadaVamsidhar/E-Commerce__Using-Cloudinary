@@ -1,6 +1,8 @@
 const MASTER_ADMIN_EMAIL = (
   process.env.MASTER_ADMIN_EMAIL || 'meegadavamsi76@gmail.com'
-).trim().toLowerCase();
+)
+  .trim()
+  .toLowerCase();
 
 const isMasterAdmin = (user) =>
   user?.email?.toLowerCase() === MASTER_ADMIN_EMAIL;

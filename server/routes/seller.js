@@ -1,6 +1,14 @@
 const express = require('express');
 const router = express.Router();
-const { applyForSeller, getSellerDashboard, getSellerProducts, createSellerProduct, updateSellerProduct, deleteSellerProduct, getSellerOrders } = require('../controllers/sellerController');
+const {
+  applyForSeller,
+  getSellerDashboard,
+  getSellerProducts,
+  createSellerProduct,
+  updateSellerProduct,
+  deleteSellerProduct,
+  getSellerOrders,
+} = require('../controllers/sellerController');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);

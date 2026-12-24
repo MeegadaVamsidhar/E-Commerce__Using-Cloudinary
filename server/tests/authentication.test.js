@@ -34,9 +34,13 @@ test('protected routes reject requests without a bearer token', async () => {
 });
 
 test('protected routes reject expired bearer tokens', async () => {
-  const token = jwt.sign({ id: '507f1f77bcf86cd799439011' }, process.env.JWT_SECRET, {
-    expiresIn: -1,
-  });
+  const token = jwt.sign(
+    { id: '507f1f77bcf86cd799439011' },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: -1,
+    },
+  );
   const result = await runHandler(protect, {
     headers: { authorization: `Bearer ${token}` },
   });
@@ -49,7 +53,7 @@ test('password reset invalidates existing token versions', async () => {
   const originalFindById = User.findById;
   const token = jwt.sign(
     { id: '507f1f77bcf86cd799439011', ver: 0 },
-    process.env.JWT_SECRET
+    process.env.JWT_SECRET,
   );
   try {
     User.findById = () => ({
@@ -77,7 +81,9 @@ test('registration validates input before querying MongoDB', async () => {
 });
 
 test('login requires both email and password', async () => {
-  const result = await runHandler(login, { body: { email: 'shopper@example.test' } });
+  const result = await runHandler(login, {
+    body: { email: 'shopper@example.test' },
+  });
 
   assert.equal(result.statusCode, 400);
   assert.match(result.body.message, /email and password/);

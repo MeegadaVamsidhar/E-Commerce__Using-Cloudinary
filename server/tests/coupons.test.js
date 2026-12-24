@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isCouponAvailable, calculateCouponDiscount } = require('../utils/coupons');
+const {
+  isCouponAvailable,
+  calculateCouponDiscount,
+} = require('../utils/coupons');
 
 test('caps percentage discounts and respects minimum spend', () => {
   const coupon = {
@@ -29,6 +32,12 @@ test('rejects inactive, expired, and fully used coupons', () => {
 
   assert.equal(isCouponAvailable(base, now), true);
   assert.equal(isCouponAvailable({ ...base, isActive: false }, now), false);
-  assert.equal(isCouponAvailable({ ...base, endsAt: new Date('2025-12-31T23:59:59Z') }, now), false);
+  assert.equal(
+    isCouponAvailable(
+      { ...base, endsAt: new Date('2025-12-31T23:59:59Z') },
+      now,
+    ),
+    false,
+  );
   assert.equal(isCouponAvailable({ ...base, usedCount: 2 }, now), false);
 });

@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const { subscribeNotification, unsubscribeNotification, getUserNotifications } = require('../controllers/notificationController');
+const {
+  subscribeNotification,
+  unsubscribeNotification,
+  getUserNotifications,
+} = require('../controllers/notificationController');
 const { protect } = require('../middleware/auth');
 
 router.use(protect);

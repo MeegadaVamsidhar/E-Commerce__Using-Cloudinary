@@ -8,7 +8,12 @@ const { isMasterAdmin } = require('../config/authorization');
 const getUsers = asyncHandler(async (req, res) => {
   const { page = 1, limit = 20, search } = req.query;
   const query = search
-    ? { $or: [{ name: { $regex: search, $options: 'i' } }, { email: { $regex: search, $options: 'i' } }] }
+    ? {
+        $or: [
+          { name: { $regex: search, $options: 'i' } },
+          { email: { $regex: search, $options: 'i' } },
+        ],
+      }
     : {};
 
   const total = await User.countDocuments(query);
@@ -46,11 +51,7 @@ const updateUser = asyncHandler(async (req, res) => {
     res.status(403);
     throw new Error('Only the owner can change user roles');
   }
-  if (
-    isMasterAdmin(user) &&
-    req.body.role &&
-    req.body.role !== 'admin'
-  ) {
+  if (isMasterAdmin(user) && req.body.role && req.body.role !== 'admin') {
     res.status(403);
     throw new Error('The owner role cannot be removed');
   }

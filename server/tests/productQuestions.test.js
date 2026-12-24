@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateAnswer, validateQuestion } = require('../middleware/validation');
+const {
+  validateAnswer,
+  validateQuestion,
+} = require('../middleware/validation');
 
 function runValidation(middleware, body) {
   const result = { statusCode: 200, responseBody: null, nextCalled: false };
@@ -23,7 +26,9 @@ function runValidation(middleware, body) {
 }
 
 test('question validation trims valid content and rejects short or oversized questions', () => {
-  const valid = runValidation(validateQuestion, { question: '  Is this compatible?  ' });
+  const valid = runValidation(validateQuestion, {
+    question: '  Is this compatible?  ',
+  });
   assert.equal(valid.nextCalled, true);
   assert.equal(valid.body.question, 'Is this compatible?');
 
@@ -31,7 +36,9 @@ test('question validation trims valid content and rejects short or oversized que
   assert.equal(tooShort.statusCode, 400);
   assert.equal(tooShort.nextCalled, false);
 
-  const tooLong = runValidation(validateQuestion, { question: 'x'.repeat(1001) });
+  const tooLong = runValidation(validateQuestion, {
+    question: 'x'.repeat(1001),
+  });
   assert.equal(tooLong.statusCode, 400);
   assert.equal(tooLong.nextCalled, false);
 });

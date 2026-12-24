@@ -17,7 +17,7 @@ const productAnswerSchema = new mongoose.Schema(
     answer: { type: String, required: true, trim: true, maxlength: 1200 },
     isSellerAnswer: { type: Boolean, default: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 productAnswerSchema.index({ question: 1, createdAt: 1 });

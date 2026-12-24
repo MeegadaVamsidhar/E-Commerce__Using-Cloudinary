@@ -13,21 +13,36 @@ exports.protect = async (req, res, next) => {
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);
   } catch (error) {
-    if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.TokenExpiredError) {
-      return res.status(401).json({ message: 'Your session is invalid or expired. Please sign in again.' });
+    if (
+      error instanceof jwt.JsonWebTokenError ||
+      error instanceof jwt.TokenExpiredError
+    ) {
+      return res
+        .status(401)
+        .json({
+          message: 'Your session is invalid or expired. Please sign in again.',
+        });
     }
     return next(error);
   }
 
   try {
     const user = await User.findById(decoded.id).select(
-      '-password -googleId -passwordResetTokenHash -passwordResetExpiresAt -emailOtpHash -emailOtpPurpose -emailOtpExpiresAt -emailOtpAttempts'
+      '-password -googleId -passwordResetTokenHash -passwordResetExpiresAt -emailOtpHash -emailOtpPurpose -emailOtpExpiresAt -emailOtpAttempts',
     );
     if (!user) {
-      return res.status(401).json({ message: 'Your account no longer exists. Please sign in again.' });
+      return res
+        .status(401)
+        .json({
+          message: 'Your account no longer exists. Please sign in again.',
+        });
     }
     if ((decoded.ver || 0) !== (user.authVersion || 0)) {
-      return res.status(401).json({ message: 'Your session has been invalidated. Please sign in again.' });
+      return res
+        .status(401)
+        .json({
+          message: 'Your session has been invalidated. Please sign in again.',
+        });
     }
     req.user = user;
     return next();

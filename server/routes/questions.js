@@ -5,7 +5,10 @@ const {
   getQuestions,
 } = require('../controllers/productQuestionController');
 const { protect } = require('../middleware/auth');
-const { validateAnswer, validateQuestion } = require('../middleware/validation');
+const {
+  validateAnswer,
+  validateQuestion,
+} = require('../middleware/validation');
 
 const router = express.Router();
 
@@ -15,7 +18,7 @@ router.post(
   '/:productGroupId/:questionId/answers',
   protect,
   validateAnswer,
-  createAnswer
+  createAnswer,
 );
 
 module.exports = router;

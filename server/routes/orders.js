@@ -1,8 +1,19 @@
 const express = require('express');
 const router = express.Router();
-const { createOrder, getMyOrders, getOrder, createRZPOrder, verifyRZPPayment, cancelRZPOrder, requestReturn } = require('../controllers/orderController');
+const {
+  createOrder,
+  getMyOrders,
+  getOrder,
+  createRZPOrder,
+  verifyRZPPayment,
+  cancelRZPOrder,
+  requestReturn,
+} = require('../controllers/orderController');
 const { protect } = require('../middleware/auth');
-const { validateOrder, validateReturnRequest } = require('../middleware/validation');
+const {
+  validateOrder,
+  validateReturnRequest,
+} = require('../middleware/validation');
 
 router.post('/', protect, validateOrder, createOrder);
 router.get('/me', protect, getMyOrders);

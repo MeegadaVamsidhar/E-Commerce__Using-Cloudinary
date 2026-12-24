@@ -37,7 +37,7 @@ const productSchema = new mongoose.Schema(
     numReviews: { type: Number, default: 0 },
     reviews: [reviewSchema],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 productSchema.index({ productGroup: 1, seller: 1 }, { unique: true });

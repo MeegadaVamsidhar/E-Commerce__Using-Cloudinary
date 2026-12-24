@@ -25,7 +25,9 @@ async function getProductImages() {
   ].every(Boolean);
 
   if (!configured) {
-    throw new Error('Cloudinary credentials must be configured before importing products.');
+    throw new Error(
+      'Cloudinary credentials must be configured before importing products.',
+    );
   }
 
   const resources = [];
@@ -47,7 +49,11 @@ async function getProductImages() {
 }
 
 function slugify(value) {
-  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 }
 
 async function upsertProductGroup(product) {
@@ -65,7 +71,7 @@ async function upsertProductGroup(product) {
       },
       $setOnInsert: { seedKey: product.seedKey },
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, new: true, setDefaultsOnInsert: true },
   );
 
   return group;
@@ -95,13 +101,15 @@ async function upsertOwnerListing(product, group, owner) {
   await Product.updateOne(
     { productGroup: group._id, seller: owner._id },
     listingUpdate,
-    { upsert: true, setDefaultsOnInsert: true }
+    { upsert: true, setDefaultsOnInsert: true },
   );
 
   const listings = await Product.find({
     productGroup: group._id,
     approvalStatus: 'approved',
-  }).select('price').lean();
+  })
+    .select('price')
+    .lean();
   const prices = listings.map((listing) => listing.price);
 
   await ProductGroup.updateOne(
@@ -112,7 +120,7 @@ async function upsertOwnerListing(product, group, owner) {
         lowestPrice: Math.min(...prices),
         highestPrice: Math.max(...prices),
       },
-    }
+    },
   );
 }
 
@@ -130,7 +138,7 @@ async function importCatalog() {
   }).select('_id');
   if (!owner) {
     throw new Error(
-      'Promote the configured owner account to admin manually before importing the catalog.'
+      'Promote the configured owner account to admin manually before importing the catalog.',
     );
   }
 
@@ -138,7 +146,9 @@ async function importCatalog() {
   for (const product of products) {
     const slug = slugify(product.category);
     if (!slug) {
-      throw new Error(`Product "${product.name}" has a category that cannot be converted to a slug.`);
+      throw new Error(
+        `Product "${product.name}" has a category that cannot be converted to a slug.`,
+      );
     }
     categories.set(slug, product.category);
   }
@@ -147,7 +157,7 @@ async function importCatalog() {
     await Category.updateOne(
       { slug },
       { $setOnInsert: { name, slug } },
-      { upsert: true, setDefaultsOnInsert: true }
+      { upsert: true, setDefaultsOnInsert: true },
     );
   }
 
@@ -157,7 +167,7 @@ async function importCatalog() {
   }
 
   console.log(
-    `Cloudinary catalog import complete: ${products.length} product groups checked from ${products.reduce((count, product) => count + product.images.length, 0)} images.`
+    `Cloudinary catalog import complete: ${products.length} product groups checked from ${products.reduce((count, product) => count + product.images.length, 0)} images.`,
   );
 }
 

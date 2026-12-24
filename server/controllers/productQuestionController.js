@@ -12,18 +12,26 @@ const getQuestions = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Product ID is invalid.' });
   }
 
-  const productGroupExists = await ProductGroup.exists({ _id: req.params.productGroupId });
+  const productGroupExists = await ProductGroup.exists({
+    _id: req.params.productGroupId,
+  });
   if (!productGroupExists) {
     return res.status(404).json({ message: 'Product not found.' });
   }
 
   const parsedPage = Number.parseInt(req.query.page, 10);
   const parsedLimit = Number.parseInt(req.query.limit, 10);
-  const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 1000) : 1;
-  const limit = Number.isSafeInteger(parsedLimit) && parsedLimit > 0
-    ? Math.min(parsedLimit, 50)
-    : 20;
-  const results = await ProductQuestion.find({ productGroup: req.params.productGroupId })
+  const page =
+    Number.isSafeInteger(parsedPage) && parsedPage > 0
+      ? Math.min(parsedPage, 1000)
+      : 1;
+  const limit =
+    Number.isSafeInteger(parsedLimit) && parsedLimit > 0
+      ? Math.min(parsedLimit, 50)
+      : 20;
+  const results = await ProductQuestion.find({
+    productGroup: req.params.productGroupId,
+  })
     .sort({ createdAt: -1, _id: -1 })
     .skip((page - 1) * limit)
     .limit(limit + 1)
@@ -31,9 +39,11 @@ const getQuestions = asyncHandler(async (req, res) => {
   const hasMore = results.length > limit;
   const questions = results.slice(0, limit);
   const answers = questions.length
-    ? await ProductAnswer.find({ question: { $in: questions.map((question) => question._id) } })
-      .sort({ createdAt: 1, _id: 1 })
-      .lean()
+    ? await ProductAnswer.find({
+        question: { $in: questions.map((question) => question._id) },
+      })
+        .sort({ createdAt: 1, _id: 1 })
+        .lean()
     : [];
   const answersByQuestion = new Map();
   for (const answer of answers) {
@@ -58,7 +68,9 @@ const createQuestion = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Product ID is invalid.' });
   }
 
-  const productGroupExists = await ProductGroup.exists({ _id: req.params.productGroupId });
+  const productGroupExists = await ProductGroup.exists({
+    _id: req.params.productGroupId,
+  });
   if (!productGroupExists) {
     return res.status(404).json({ message: 'Product not found.' });
   }
@@ -77,7 +89,9 @@ const createAnswer = asyncHandler(async (req, res) => {
     !mongoose.isValidObjectId(req.params.productGroupId) ||
     !mongoose.isValidObjectId(req.params.questionId)
   ) {
-    return res.status(400).json({ message: 'Product or question ID is invalid.' });
+    return res
+      .status(400)
+      .json({ message: 'Product or question ID is invalid.' });
   }
 
   const question = await ProductQuestion.findOne({
@@ -85,16 +99,25 @@ const createAnswer = asyncHandler(async (req, res) => {
     productGroup: req.params.productGroupId,
   });
   if (!question) {
-    return res.status(404).json({ message: 'Question not found for this product.' });
+    return res
+      .status(404)
+      .json({ message: 'Question not found for this product.' });
   }
 
-  const sellerListing = !isStaff(req.user) && await Product.exists({
-    productGroup: req.params.productGroupId,
-    seller: req.user._id,
-    approvalStatus: 'approved',
-  });
+  const sellerListing =
+    !isStaff(req.user) &&
+    (await Product.exists({
+      productGroup: req.params.productGroupId,
+      seller: req.user._id,
+      approvalStatus: 'approved',
+    }));
   if (!isStaff(req.user) && !sellerListing) {
-    return res.status(403).json({ message: 'Only this product’s seller or store staff can answer questions.' });
+    return res
+      .status(403)
+      .json({
+        message:
+          'Only this product’s seller or store staff can answer questions.',
+      });
   }
 
   const answer = await ProductAnswer.create({

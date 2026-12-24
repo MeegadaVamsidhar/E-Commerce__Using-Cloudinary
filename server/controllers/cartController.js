@@ -24,7 +24,9 @@ async function serializeCart(userId) {
       price: product?.price ?? 0,
       originalPrice: product?.originalPrice,
       stock: product?.stock ?? 0,
-      available: Boolean(product && product.approvalStatus === 'approved' && product.stock > 0),
+      available: Boolean(
+        product && product.approvalStatus === 'approved' && product.stock > 0,
+      ),
       image: group?.images?.[0]?.url || '',
     };
   });
@@ -33,7 +35,10 @@ async function serializeCart(userId) {
     _id: cart._id,
     items,
     totalItems: items.reduce((total, item) => total + item.quantity, 0),
-    totalPrice: items.reduce((total, item) => total + item.price * item.quantity, 0),
+    totalPrice: items.reduce(
+      (total, item) => total + item.price * item.quantity,
+      0,
+    ),
   };
 }
 
@@ -54,7 +59,9 @@ exports.addToCart = async (req, res, next) => {
     const { productId } = req.body;
     const quantity = Number(req.body.quantity);
     if (!mongoose.isValidObjectId(productId) || !isValidQuantity(quantity)) {
-      return res.status(400).json({ message: 'A valid product and quantity are required.' });
+      return res
+        .status(400)
+        .json({ message: 'A valid product and quantity are required.' });
     }
 
     const product = await Product.findOne({
@@ -68,10 +75,14 @@ exports.addToCart = async (req, res, next) => {
     let cart = await Cart.findOne({ user: req.user._id });
     if (!cart) cart = new Cart({ user: req.user._id, items: [] });
 
-    const existingItem = cart.items.find((item) => item.product.toString() === productId);
+    const existingItem = cart.items.find(
+      (item) => item.product.toString() === productId,
+    );
     const nextQuantity = (existingItem?.quantity || 0) + quantity;
     if (nextQuantity > product.stock) {
-      return res.status(409).json({ message: 'Requested quantity exceeds available stock.' });
+      return res
+        .status(409)
+        .json({ message: 'Requested quantity exceeds available stock.' });
     }
 
     if (existingItem) existingItem.quantity = nextQuantity;
@@ -88,7 +99,9 @@ exports.updateCartItem = async (req, res, next) => {
   try {
     const quantity = Number(req.body.quantity);
     if (!isValidQuantity(quantity)) {
-      return res.status(400).json({ message: 'Quantity must be a positive whole number.' });
+      return res
+        .status(400)
+        .json({ message: 'Quantity must be a positive whole number.' });
     }
 
     const cart = await Cart.findOne({ user: req.user._id });
@@ -101,9 +114,14 @@ exports.updateCartItem = async (req, res, next) => {
       _id: item.product,
       approvalStatus: 'approved',
     }).select('stock');
-    if (!product) return res.status(409).json({ message: 'Product is no longer available.' });
+    if (!product)
+      return res
+        .status(409)
+        .json({ message: 'Product is no longer available.' });
     if (quantity > product.stock) {
-      return res.status(409).json({ message: 'Requested quantity exceeds available stock.' });
+      return res
+        .status(409)
+        .json({ message: 'Requested quantity exceeds available stock.' });
     }
 
     item.quantity = quantity;
@@ -118,7 +136,7 @@ exports.removeCartItem = async (req, res, next) => {
   try {
     await Cart.findOneAndUpdate(
       { user: req.user._id },
-      { $pull: { items: { _id: req.params.itemId } } }
+      { $pull: { items: { _id: req.params.itemId } } },
     );
     res.json({ cart: await serializeCart(req.user._id) });
   } catch (error) {
@@ -128,8 +146,14 @@ exports.removeCartItem = async (req, res, next) => {
 
 exports.clearCart = async (req, res, next) => {
   try {
-    await Cart.findOneAndUpdate({ user: req.user._id }, { $set: { items: [] } });
-    res.json({ cart: await serializeCart(req.user._id), message: 'Cart cleared.' });
+    await Cart.findOneAndUpdate(
+      { user: req.user._id },
+      { $set: { items: [] } },
+    );
+    res.json({
+      cart: await serializeCart(req.user._id),
+      message: 'Cart cleared.',
+    });
   } catch (error) {
     next(error);
   }

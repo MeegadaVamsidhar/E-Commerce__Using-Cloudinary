@@ -1,96 +1,128 @@
-import { useState, useRef } from 'react'
-import { FiUpload, FiX, FiImage, FiVideo, FiCheck } from 'react-icons/fi'
-import { uploadImage, uploadMultipleImages, uploadVideo } from '../../services/uploadService'
-import CloudinaryMediaPicker from './CloudinaryMediaPicker'
-import toast from 'react-hot-toast'
+import { useState, useRef } from 'react';
+import { FiUpload, FiX, FiImage, FiVideo, FiCheck } from 'react-icons/fi';
+import {
+  uploadImage,
+  uploadMultipleImages,
+  uploadVideo,
+} from '../../services/uploadService';
+import CloudinaryMediaPicker from './CloudinaryMediaPicker';
+import toast from 'react-hot-toast';
 
-const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, onUploadingChange, existingFiles = [], onRemoveFile }) => {
-  const [uploading, setUploading] = useState(false)
-  const [uploadProgress, setUploadProgress] = useState({})
-  const [pickerOpen, setPickerOpen] = useState(false)
-  const fileInputRef = useRef(null)
+const FileUpload = ({
+  type = 'image',
+  multiple = false,
+  onFilesUploaded,
+  onUploadingChange,
+  existingFiles = [],
+  onRemoveFile,
+}) => {
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const fileInputRef = useRef(null);
 
-  const isVideo = type === 'video'
-  const accept = isVideo ? 'video/*' : 'image/*'
-  const maxFiles = multiple ? (isVideo ? 3 : 5) : 1
-  const canUpload = existingFiles.length < maxFiles
+  const isVideo = type === 'video';
+  const accept = isVideo ? 'video/*' : 'image/*';
+  const maxFiles = multiple ? (isVideo ? 3 : 5) : 1;
+  const canUpload = existingFiles.length < maxFiles;
 
   const handleFileSelect = async (e) => {
-    const files = Array.from(e.target.files)
-    if (files.length === 0) return
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
 
     if (!multiple && files.length > 1) {
-      toast.error('Only one file allowed')
-      return
+      toast.error('Only one file allowed');
+      return;
     }
 
     if (existingFiles.length + files.length > maxFiles) {
-      toast.error(`Maximum ${maxFiles} ${isVideo ? 'videos' : 'images'} allowed`)
-      return
+      toast.error(
+        `Maximum ${maxFiles} ${isVideo ? 'videos' : 'images'} allowed`,
+      );
+      return;
     }
 
-    setUploading(true)
-    onUploadingChange?.(true)
-    const progress = {}
-    files.forEach((_, i) => { progress[i] = 0 })
-    setUploadProgress(progress)
+    setUploading(true);
+    onUploadingChange?.(true);
+    const progress = {};
+    files.forEach((_, i) => {
+      progress[i] = 0;
+    });
+    setUploadProgress(progress);
 
     try {
-      const formData = new FormData()
+      const formData = new FormData();
       if (multiple) {
-        let uploaded
+        let uploaded;
         if (isVideo) {
-          uploaded = []
+          uploaded = [];
           for (const file of files) {
-            const videoFormData = new FormData()
-            videoFormData.append('video', file)
-            const { data } = await uploadVideo(videoFormData)
-            uploaded.push(data)
-            onFilesUploaded?.([data])
+            const videoFormData = new FormData();
+            videoFormData.append('video', file);
+            const { data } = await uploadVideo(videoFormData);
+            uploaded.push(data);
+            onFilesUploaded?.([data]);
           }
         } else {
-          files.forEach(file => formData.append('images', file))
-          const { data } = await uploadMultipleImages(formData)
-          uploaded = data.images
-          onFilesUploaded?.(uploaded)
+          files.forEach((file) => formData.append('images', file));
+          const { data } = await uploadMultipleImages(formData);
+          uploaded = data.images;
+          onFilesUploaded?.(uploaded);
         }
-        toast.success(`${uploaded.length} ${isVideo ? 'video(s)' : 'image(s)'} uploaded!`)
+        toast.success(
+          `${uploaded.length} ${isVideo ? 'video(s)' : 'image(s)'} uploaded!`,
+        );
       } else {
-        formData.append(isVideo ? 'video' : 'image', files[0])
+        formData.append(isVideo ? 'video' : 'image', files[0]);
         const { data } = isVideo
           ? await uploadVideo(formData)
-          : await uploadImage(formData)
-        onFilesUploaded?.(isVideo ? [data] : [{ public_id: data.public_id, url: data.url }])
-        toast.success(`${isVideo ? 'Video' : 'Image'} uploaded!`)
+          : await uploadImage(formData);
+        onFilesUploaded?.(
+          isVideo ? [data] : [{ public_id: data.public_id, url: data.url }],
+        );
+        toast.success(`${isVideo ? 'Video' : 'Image'} uploaded!`);
       }
-      setUploadProgress({})
+      setUploadProgress({});
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Upload failed')
-      setUploadProgress({})
+      toast.error(err.response?.data?.message || 'Upload failed');
+      setUploadProgress({});
     } finally {
-      setUploading(false)
-      onUploadingChange?.(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
+      setUploading(false);
+      onUploadingChange?.(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  }
+  };
 
   const handleCloudinarySelection = (selectedFiles) => {
-    onFilesUploaded?.(selectedFiles)
-  }
+    onFilesUploaded?.(selectedFiles);
+  };
 
   return (
     <div className="space-y-3">
       {/* Existing files preview */}
       {existingFiles.length > 0 && (
-        <div className={`grid gap-3 ${isVideo ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}>
+        <div
+          className={`grid gap-3 ${isVideo ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4'}`}
+        >
           {existingFiles.map((file, idx) => (
-            <div key={file.public_id || idx} className="relative group rounded-xl overflow-hidden border border-white/10">
+            <div
+              key={file.public_id || idx}
+              className="relative group rounded-xl overflow-hidden border border-white/10"
+            >
               {isVideo ? (
                 <div className="aspect-video bg-black/50 flex items-center justify-center">
-                  <video src={file.url} className="w-full h-full object-cover" controls />
+                  <video
+                    src={file.url}
+                    className="w-full h-full object-cover"
+                    controls
+                  />
                 </div>
               ) : (
-                <img src={file.url} alt={`Upload ${idx + 1}`} className="w-full h-24 object-cover" />
+                <img
+                  src={file.url}
+                  alt={`Upload ${idx + 1}`}
+                  className="w-full h-24 object-cover"
+                />
               )}
               {onRemoveFile && (
                 <button
@@ -135,13 +167,20 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, onUploa
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2">
-                {isVideo ? <FiVideo size={24} className="text-slate-500" /> : <FiImage size={24} className="text-slate-500" />}
+                {isVideo ? (
+                  <FiVideo size={24} className="text-slate-500" />
+                ) : (
+                  <FiImage size={24} className="text-slate-500" />
+                )}
                 <p className="text-slate-400 text-sm">
                   Click to upload {isVideo ? 'video' : 'image'}
-                  {multiple && ` (up to ${maxFiles - existingFiles.length} more)`}
+                  {multiple &&
+                    ` (up to ${maxFiles - existingFiles.length} more)`}
                 </p>
                 <p className="text-slate-600 text-xs">
-                  {isVideo ? 'MP4, MOV, AVI, WebM (max 100MB)' : 'JPG, PNG, WebP, GIF (max 10MB)'}
+                  {isVideo
+                    ? 'MP4, MOV, AVI, WebM (max 100MB)'
+                    : 'JPG, PNG, WebP, GIF (max 10MB)'}
                 </p>
               </div>
             )}
@@ -160,7 +199,9 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, onUploa
       )}
 
       {!canUpload && (
-        <p className="text-slate-500 text-xs text-center">Maximum {maxFiles} {isVideo ? 'videos' : 'images'} reached</p>
+        <p className="text-slate-500 text-xs text-center">
+          Maximum {maxFiles} {isVideo ? 'videos' : 'images'} reached
+        </p>
       )}
       <CloudinaryMediaPicker
         open={pickerOpen}
@@ -170,7 +211,7 @@ const FileUpload = ({ type = 'image', multiple = false, onFilesUploaded, onUploa
         maxSelection={maxFiles}
       />
     </div>
-  )
-}
+  );
+};
 
-export default FileUpload
+export default FileUpload;

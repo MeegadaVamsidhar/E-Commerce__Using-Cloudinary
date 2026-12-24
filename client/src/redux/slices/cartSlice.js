@@ -14,7 +14,7 @@ export const fetchCart = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getErrorMessage(error, 'Failed to load cart'));
     }
-  }
+  },
 );
 
 export const addToCart = createAsyncThunk(
@@ -29,7 +29,7 @@ export const addToCart = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const updateCartItem = createAsyncThunk(
@@ -43,7 +43,7 @@ export const updateCartItem = createAsyncThunk(
       toast.error(message);
       return rejectWithValue(message);
     }
-  }
+  },
 );
 
 export const removeFromCart = createAsyncThunk(
@@ -56,7 +56,7 @@ export const removeFromCart = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getErrorMessage(error, 'Could not remove item'));
     }
-  }
+  },
 );
 
 export const clearCart = createAsyncThunk(
@@ -68,7 +68,7 @@ export const clearCart = createAsyncThunk(
     } catch (error) {
       return rejectWithValue(getErrorMessage(error, 'Could not clear cart'));
     }
-  }
+  },
 );
 
 const initialState = {
@@ -92,25 +92,23 @@ const cartSlice = createSlice({
           action.type.startsWith('cart/') && action.type.endsWith('/pending'),
         (state) => {
           state.loading = true;
-        }
+        },
       )
       .addMatcher(
         (action) =>
-          action.type.startsWith('cart/') &&
-          action.type.endsWith('/fulfilled'),
+          action.type.startsWith('cart/') && action.type.endsWith('/fulfilled'),
         (state, action) => {
           state.loading = false;
           state.cart = action.payload;
-        }
+        },
       )
       .addMatcher(
         (action) =>
-          action.type.startsWith('cart/') &&
-          action.type.endsWith('/rejected'),
+          action.type.startsWith('cart/') && action.type.endsWith('/rejected'),
         (state, action) => {
           state.loading = false;
           state.error = action.payload;
-        }
+        },
       );
   },
 });

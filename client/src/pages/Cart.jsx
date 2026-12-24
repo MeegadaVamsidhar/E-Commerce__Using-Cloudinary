@@ -1,51 +1,64 @@
-import { useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
-import { FiTrash2, FiMinus, FiPlus, FiShoppingBag, FiArrowLeft, FiAlertCircle, FiCreditCard } from 'react-icons/fi'
-import { fetchCart, updateCartItem, removeFromCart, clearCart } from '../redux/slices/cartSlice'
-import Loader from '../components/common/Loader'
-import { formatPrice, calculateShipping, calculateTax } from '../utils/helpers'
-import toast from 'react-hot-toast'
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import {
+  FiTrash2,
+  FiMinus,
+  FiPlus,
+  FiShoppingBag,
+  FiArrowLeft,
+  FiAlertCircle,
+  FiCreditCard,
+} from 'react-icons/fi';
+import {
+  fetchCart,
+  updateCartItem,
+  removeFromCart,
+  clearCart,
+} from '../redux/slices/cartSlice';
+import Loader from '../components/common/Loader';
+import { formatPrice, calculateShipping, calculateTax } from '../utils/helpers';
+import toast from 'react-hot-toast';
 
 const Cart = () => {
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
-  const { cart, loading } = useSelector((state) => state.cart)
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { cart, loading } = useSelector((state) => state.cart);
 
-  useEffect(() => { 
-    dispatch(fetchCart()) 
-  }, [dispatch])
+  useEffect(() => {
+    dispatch(fetchCart());
+  }, [dispatch]);
 
-  const items = cart?.items || []
-  const subtotal = cart?.totalPrice || 0
-  const shipping = calculateShipping(subtotal)
-  const tax = calculateTax(subtotal)
-  const total = subtotal + shipping + tax
+  const items = cart?.items || [];
+  const subtotal = cart?.totalPrice || 0;
+  const shipping = calculateShipping(subtotal);
+  const tax = calculateTax(subtotal);
+  const total = subtotal + shipping + tax;
 
   const handleUpdateQuantity = (itemId, newQuantity) => {
-    if (newQuantity < 1) return
-    dispatch(updateCartItem({ itemId, quantity: newQuantity }))
-    toast.success('Cart updated')
-  }
+    if (newQuantity < 1) return;
+    dispatch(updateCartItem({ itemId, quantity: newQuantity }));
+    toast.success('Cart updated');
+  };
 
   const handleRemoveItem = (itemId) => {
-    dispatch(removeFromCart(itemId))
-    toast.success('Item removed from cart')
-  }
+    dispatch(removeFromCart(itemId));
+    toast.success('Item removed from cart');
+  };
 
   const handleClearCart = () => {
     if (window.confirm('Are you sure you want to clear your cart?')) {
-      dispatch(clearCart())
-      toast.success('Cart cleared')
+      dispatch(clearCart());
+      toast.success('Cart cleared');
     }
-  }
+  };
 
   if (loading) {
     return (
       <div className="pt-32 pb-16 flex justify-center">
         <Loader size="lg" />
       </div>
-    )
+    );
   }
 
   return (
@@ -61,19 +74,32 @@ const Cart = () => {
             {items.length} item{items.length !== 1 ? 's' : ''} in your cart
           </p>
         </div>
-        <Link to="/products" className="text-slate-400 text-sm hover:text-white flex items-center gap-2 transition-colors">
+        <Link
+          to="/products"
+          className="text-slate-400 text-sm hover:text-white flex items-center gap-2 transition-colors"
+        >
           <FiArrowLeft size={16} /> Continue Shopping
         </Link>
       </div>
 
       {items.length === 0 ? (
         <div className="text-center py-24 animate-fade-in">
-          <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: 'rgba(99,102,241,0.1)' }}>
+          <div
+            className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6"
+            style={{ background: 'rgba(99,102,241,0.1)' }}
+          >
             <FiShoppingBag size={40} className="text-primary-400 opacity-50" />
           </div>
-          <h2 className="text-2xl font-bold text-white mb-3">Your cart is empty</h2>
-          <p className="text-slate-400 mb-8">Start adding products to get started</p>
-          <Link to="/products" className="btn-primary text-base px-10 py-4 inline-flex gap-2">
+          <h2 className="text-2xl font-bold text-white mb-3">
+            Your cart is empty
+          </h2>
+          <p className="text-slate-400 mb-8">
+            Start adding products to get started
+          </p>
+          <Link
+            to="/products"
+            className="btn-primary text-base px-10 py-4 inline-flex gap-2"
+          >
             <FiShoppingBag /> Shop Now
           </Link>
         </div>
@@ -85,7 +111,7 @@ const Cart = () => {
               <span className="text-slate-400 text-sm flex items-center gap-2">
                 <FiCreditCard size={14} /> Free shipping on orders over ₹999
               </span>
-              <button 
+              <button
                 onClick={handleClearCart}
                 className="text-xs text-rose-500 hover:text-rose-400 flex items-center gap-1 transition-colors"
               >
@@ -94,23 +120,26 @@ const Cart = () => {
             </div>
 
             {items.map((item, index) => (
-              <div 
-                key={item._id} 
+              <div
+                key={item._id}
                 className="flex flex-col sm:flex-row gap-4 p-4 rounded-2xl bg-white/5 border border-white/10 items-center hover:border-primary-500/30 transition-all animate-fade-in"
                 style={{ animationDelay: `${index * 50}ms` }}
               >
                 {/* Product Image */}
-                <Link to={`/products/${item.product.productGroup?._id || item.product.productGroup}`} className="flex-shrink-0">
-                  <img 
-                    src={item.image} 
+                <Link
+                  to={`/products/${item.product.productGroup?._id || item.product.productGroup}`}
+                  className="flex-shrink-0"
+                >
+                  <img
+                    src={item.image}
                     alt={item.name}
-                    className="w-24 h-24 rounded-xl object-cover hover:opacity-80 transition-opacity" 
+                    className="w-24 h-24 rounded-xl object-cover hover:opacity-80 transition-opacity"
                   />
                 </Link>
 
                 {/* Product Info */}
                 <div className="flex-1 min-w-0 text-center sm:text-left">
-                  <Link 
+                  <Link
                     to={`/products/${item.product.productGroup?._id || item.product.productGroup}`}
                     className="text-white text-base font-bold block truncate hover:text-primary-400 transition-colors mb-1"
                   >
@@ -129,7 +158,9 @@ const Cart = () => {
                 {/* Quantity Control */}
                 <div className="flex items-center border border-white/20 rounded-xl overflow-hidden bg-white/5">
                   <button
-                    onClick={() => handleUpdateQuantity(item._id, item.quantity - 1)}
+                    onClick={() =>
+                      handleUpdateQuantity(item._id, item.quantity - 1)
+                    }
                     disabled={item.quantity === 1}
                     className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
@@ -139,7 +170,9 @@ const Cart = () => {
                     {item.quantity}
                   </span>
                   <button
-                    onClick={() => handleUpdateQuantity(item._id, item.quantity + 1)}
+                    onClick={() =>
+                      handleUpdateQuantity(item._id, item.quantity + 1)
+                    }
                     className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                   >
                     <FiPlus size={16} />
@@ -166,28 +199,38 @@ const Cart = () => {
           {/* Order Summary */}
           <div className="lg:col-span-1">
             <div className="bg-white/5 border border-white/10 p-6 rounded-2xl h-fit sticky top-24 shadow-lg-primary animate-slide-up">
-              <h2 className="text-xl font-bold mb-6 text-white">Order Summary</h2>
-              
+              <h2 className="text-xl font-bold mb-6 text-white">
+                Order Summary
+              </h2>
+
               <div className="space-y-4 text-sm mb-6 pb-6 border-b border-white/10">
                 <div className="flex justify-between text-slate-400">
                   <span>Subtotal</span>
-                  <span className="text-white font-semibold">{formatPrice(subtotal)}</span>
+                  <span className="text-white font-semibold">
+                    {formatPrice(subtotal)}
+                  </span>
                 </div>
                 <div className="flex justify-between text-slate-400">
                   <span>Shipping</span>
-                  <span className={`font-semibold ${shipping === 0 ? 'text-emerald-400' : 'text-white'}`}>
+                  <span
+                    className={`font-semibold ${shipping === 0 ? 'text-emerald-400' : 'text-white'}`}
+                  >
                     {shipping === 0 ? 'FREE' : formatPrice(shipping)}
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-400">
                   <span>Tax (18%)</span>
-                  <span className="text-white font-semibold">{formatPrice(tax)}</span>
+                  <span className="text-white font-semibold">
+                    {formatPrice(tax)}
+                  </span>
                 </div>
               </div>
 
               <div className="flex justify-between text-xl font-bold text-white mb-8 pb-6 border-b border-white/10">
                 <span>Total</span>
-                <span className="text-gradient text-2xl">{formatPrice(total)}</span>
+                <span className="text-gradient text-2xl">
+                  {formatPrice(total)}
+                </span>
               </div>
 
               <button
@@ -225,7 +268,7 @@ const Cart = () => {
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default Cart
+export default Cart;

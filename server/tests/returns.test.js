@@ -1,9 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isWithinReturnWindow, RETURN_WINDOW_DAYS } = require('../utils/returns');
+const {
+  isWithinReturnWindow,
+  RETURN_WINDOW_DAYS,
+} = require('../utils/returns');
 const { validateReturnRequest } = require('../middleware/validation');
 const Order = require('../models/Order');
-const { requestReturn, reviewReturnRequest, completeCodRefund } = require('../controllers/orderController');
+const {
+  requestReturn,
+  reviewReturnRequest,
+  completeCodRefund,
+} = require('../controllers/orderController');
 
 function runValidation(body) {
   const result = { statusCode: 200, nextCalled: false };
@@ -25,11 +32,19 @@ function runValidation(body) {
 
 test('return window includes delivery time through day seven, but not earlier or later dates', () => {
   const deliveredAt = new Date('2026-01-01T12:00:00.000Z');
-  const windowEnd = new Date(deliveredAt.getTime() + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  const windowEnd = new Date(
+    deliveredAt.getTime() + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  );
   assert.equal(isWithinReturnWindow(deliveredAt, deliveredAt), true);
   assert.equal(isWithinReturnWindow(deliveredAt, windowEnd), true);
-  assert.equal(isWithinReturnWindow(deliveredAt, new Date(windowEnd.getTime() + 1)), false);
-  assert.equal(isWithinReturnWindow(deliveredAt, new Date(deliveredAt.getTime() - 1)), false);
+  assert.equal(
+    isWithinReturnWindow(deliveredAt, new Date(windowEnd.getTime() + 1)),
+    false,
+  );
+  assert.equal(
+    isWithinReturnWindow(deliveredAt, new Date(deliveredAt.getTime() - 1)),
+    false,
+  );
   assert.equal(isWithinReturnWindow(null, windowEnd), false);
 });
 
@@ -79,9 +94,15 @@ test('return creation atomically restricts the request to its customer and seven
     };
 
     await requestReturn(
-      { params: { id: orderId }, user: { _id: userId }, body: { reason: 'Item arrived damaged' } },
+      {
+        params: { id: orderId },
+        user: { _id: userId },
+        body: { reason: 'Item arrived damaged' },
+      },
       response,
-      (error) => { throw error; }
+      (error) => {
+        throw error;
+      },
     );
 
     assert.equal(response.statusCode, 201);
@@ -116,27 +137,50 @@ test('COD approval leaves refund handling manual and completion requires an appr
   };
 
   try {
-    Order.findOne = async () => ({ _id: orderId, paymentInfo: { method: 'cod' } });
+    Order.findOne = async () => ({
+      _id: orderId,
+      paymentInfo: { method: 'cod' },
+    });
     Order.findOneAndUpdate = async (filter, update) => {
       updates.push({ filter, update });
-      return { _id: orderId, returnRequest: update.$set.returnRequest || { status: update.$set['returnRequest.status'] } };
+      return {
+        _id: orderId,
+        returnRequest: update.$set.returnRequest || {
+          status: update.$set['returnRequest.status'],
+        },
+      };
     };
 
     await reviewReturnRequest(
-      { params: { id: orderId }, user: { _id: userId }, body: { decision: 'approve' } },
+      {
+        params: { id: orderId },
+        user: { _id: userId },
+        body: { decision: 'approve' },
+      },
       response,
-      (error) => { throw error; }
+      (error) => {
+        throw error;
+      },
     );
     assert.equal(response.body.order.returnRequest.status, 'Approved');
 
     await completeCodRefund(
-      { params: { id: orderId }, user: { _id: userId }, body: { note: 'Refund sent manually.' } },
+      {
+        params: { id: orderId },
+        user: { _id: userId },
+        body: { note: 'Refund sent manually.' },
+      },
       response,
-      (error) => { throw error; }
+      (error) => {
+        throw error;
+      },
     );
     assert.equal(updates[1].filter['paymentInfo.method'], 'cod');
     assert.equal(updates[1].filter['returnRequest.status'], 'Approved');
-    assert.equal(response.body.order.returnRequest.status, 'ManualRefundCompleted');
+    assert.equal(
+      response.body.order.returnRequest.status,
+      'ManualRefundCompleted',
+    );
   } finally {
     Order.findOne = originalFindOne;
     Order.findOneAndUpdate = originalFindOneAndUpdate;

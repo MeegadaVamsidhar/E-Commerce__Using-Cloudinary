@@ -32,24 +32,34 @@ import toast from 'react-hot-toast';
 
 // ─── Media Gallery ─────────────────────────────────────────────────────────────
 
-function MediaGallery({ product, selectedImageIndex, setSelectedImageIndex, mediaView, setMediaView }) {
+function MediaGallery({
+  product,
+  selectedImageIndex,
+  setSelectedImageIndex,
+  mediaView,
+  setMediaView,
+}) {
   const hasVideos = product.videos?.length > 0;
   const hasMultipleImages = product.images?.length > 1;
-  const allOutOfStock = product.sellers?.every(seller => seller.stock === 0);
+  const allOutOfStock = product.sellers?.every((seller) => seller.stock === 0);
 
   return (
     <div className="space-y-4">
       <div className="rounded-2xl overflow-hidden relative h-[420px] bg-white/5 border border-white/10 flex items-center justify-center p-6">
         {mediaView === 'videos' && hasVideos ? (
-          <video src={product.videos[0].url} controls className="max-w-full max-h-full object-contain rounded-lg" />
+          <video
+            src={product.videos[0].url}
+            controls
+            className="max-w-full max-h-full object-contain rounded-lg"
+          />
         ) : (
           <>
             {product.images?.[selectedImageIndex]?.url ? (
-            <img
-              src={product.images[selectedImageIndex].url}
-              alt={product.name}
-              className="max-w-full max-h-full object-contain"
-            />
+              <img
+                src={product.images[selectedImageIndex].url}
+                alt={product.name}
+                className="max-w-full max-h-full object-contain"
+              />
             ) : (
               <p className="text-slate-500 text-sm">Image unavailable</p>
             )}
@@ -57,7 +67,9 @@ function MediaGallery({ product, selectedImageIndex, setSelectedImageIndex, medi
         )}
         {allOutOfStock && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-            <span className="font-bold text-white uppercase bg-rose-500/80 px-6 py-2 rounded-lg">Out of Stock</span>
+            <span className="font-bold text-white uppercase bg-rose-500/80 px-6 py-2 rounded-lg">
+              Out of Stock
+            </span>
           </div>
         )}
       </div>
@@ -71,7 +83,9 @@ function MediaGallery({ product, selectedImageIndex, setSelectedImageIndex, medi
           />
           <MediaTabButton
             label={
-              <span className="flex items-center gap-1"><FiPlay size={10} /> Videos ({product.videos.length})</span>
+              <span className="flex items-center gap-1">
+                <FiPlay size={10} /> Videos ({product.videos.length})
+              </span>
             }
             isActive={mediaView === 'videos'}
             onClick={() => setMediaView('videos')}
@@ -86,7 +100,9 @@ function MediaGallery({ product, selectedImageIndex, setSelectedImageIndex, medi
               key={index}
               onClick={() => setSelectedImageIndex(index)}
               className={`w-16 h-16 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 ${
-                index === selectedImageIndex ? 'border-primary-500' : 'border-white/10'
+                index === selectedImageIndex
+                  ? 'border-primary-500'
+                  : 'border-white/10'
               }`}
             >
               <img src={image.url} className="w-full h-full object-cover" />
@@ -124,7 +140,9 @@ function MediaTabButton({ label, isActive, onClick }) {
     <button
       onClick={onClick}
       className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-        isActive ? 'bg-primary-500 text-white' : 'bg-white/5 text-slate-400 hover:text-white'
+        isActive
+          ? 'bg-primary-500 text-white'
+          : 'bg-white/5 text-slate-400 hover:text-white'
       }`}
     >
       {label}
@@ -134,22 +152,38 @@ function MediaTabButton({ label, isActive, onClick }) {
 
 // ─── Seller Selector ───────────────────────────────────────────────────────────
 
-function SellerSelector({ sellers, selectedSeller, onSelect, cheapestSeller, highestRatedSeller }) {
+function SellerSelector({
+  sellers,
+  selectedSeller,
+  onSelect,
+  cheapestSeller,
+  highestRatedSeller,
+}) {
   if (!sellers || sellers.length <= 1) return null;
 
   return (
     <>
-      <div className="p-4 rounded-xl" style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)' }}>
+      <div
+        className="p-4 rounded-xl"
+        style={{
+          background: 'rgba(99,102,241,0.08)',
+          border: '1px solid rgba(99,102,241,0.2)',
+        }}
+      >
         <div className="flex items-center gap-2 mb-3">
           <FiShoppingBag className="text-primary-400" />
-          <span className="text-white font-semibold text-sm">{sellers.length} sellers available</span>
+          <span className="text-white font-semibold text-sm">
+            {sellers.length} sellers available
+          </span>
         </div>
         <div className="flex gap-4 text-xs">
           <div className="flex items-center gap-1 text-emerald-400">
-            <FiTrendingDown size={12} /> Best price: {formatPrice(cheapestSeller.price)}
+            <FiTrendingDown size={12} /> Best price:{' '}
+            {formatPrice(cheapestSeller.price)}
           </div>
           <div className="flex items-center gap-1 text-amber-400">
-            <FiAward size={12} /> Top rated: {highestRatedSeller.ratings.toFixed(1)}
+            <FiAward size={12} /> Top rated:{' '}
+            {highestRatedSeller.ratings.toFixed(1)}
           </div>
         </div>
       </div>
@@ -160,7 +194,9 @@ function SellerSelector({ sellers, selectedSeller, onSelect, cheapestSeller, hig
           {sellers.map((seller) => {
             const isSelected = selectedSeller?._id === seller._id;
             const isCheapest = seller.price === sellers[0]?.price;
-            const isTopRated = seller.ratings >= highestRatedSeller.ratings && seller.ratings > 0;
+            const isTopRated =
+              seller.ratings >= highestRatedSeller.ratings &&
+              seller.ratings > 0;
 
             return (
               <button
@@ -176,32 +212,52 @@ function SellerSelector({ sellers, selectedSeller, onSelect, cheapestSeller, hig
                   <div className="flex items-center gap-3">
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                        isSelected ? 'bg-primary-500 text-white' : 'bg-white/10 text-slate-400'
+                        isSelected
+                          ? 'bg-primary-500 text-white'
+                          : 'bg-white/10 text-slate-400'
                       }`}
                     >
                       {seller.seller?.name?.[0]?.toUpperCase() || 'S'}
                     </div>
                     <div>
-                      <p className="text-white text-sm font-semibold">{seller.seller?.name || 'Seller'}</p>
+                      <p className="text-white text-sm font-semibold">
+                        {seller.seller?.name || 'Seller'}
+                      </p>
                       <div className="flex items-center gap-2 text-xs text-slate-400">
                         <span className="flex items-center gap-0.5">
                           <FiStar
                             size={10}
-                            className={seller.ratings >= 4 ? 'text-amber-400 fill-amber-400' : 'text-slate-600'}
+                            className={
+                              seller.ratings >= 4
+                                ? 'text-amber-400 fill-amber-400'
+                                : 'text-slate-600'
+                            }
                           />
                           {seller.ratings?.toFixed(1) || '0.0'}
                         </span>
                         <span>({seller.numReviews || 0})</span>
-                        <span className={seller.stock > 0 ? 'text-emerald-400' : 'text-rose-500'}>
-                          {seller.stock > 0 ? `In Stock (${seller.stock})` : 'Out of Stock'}
+                        <span
+                          className={
+                            seller.stock > 0
+                              ? 'text-emerald-400'
+                              : 'text-rose-500'
+                          }
+                        >
+                          {seller.stock > 0
+                            ? `In Stock (${seller.stock})`
+                            : 'Out of Stock'}
                         </span>
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-white font-bold">{formatPrice(seller.price)}</p>
+                    <p className="text-white font-bold">
+                      {formatPrice(seller.price)}
+                    </p>
                     {seller.originalPrice > seller.price && (
-                      <p className="text-xs text-slate-500 line-through">{formatPrice(seller.originalPrice)}</p>
+                      <p className="text-xs text-slate-500 line-through">
+                        {formatPrice(seller.originalPrice)}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -250,13 +306,26 @@ function QuantitySelector({ quantity, stock, onIncrement, onDecrement }) {
 
 // ─── Actions ───────────────────────────────────────────────────────────────────
 
-function ProductActions({ allInStock, isWishlisted, handleAddToCart, handleWishlist, handleShare }) {
+function ProductActions({
+  allInStock,
+  isWishlisted,
+  handleAddToCart,
+  handleWishlist,
+  handleShare,
+}) {
   return (
     <div className="flex gap-3">
-      <button onClick={handleAddToCart} className="btn-primary flex-1 py-4 flex items-center justify-center gap-2">
+      <button
+        onClick={handleAddToCart}
+        className="btn-primary flex-1 py-4 flex items-center justify-center gap-2"
+      >
         <FiShoppingCart /> Add to Cart
       </button>
-      <ActionIconButton onClick={handleWishlist} isActive={isWishlisted} activeClass="border-rose-500/50 bg-rose-500/10 text-rose-400">
+      <ActionIconButton
+        onClick={handleWishlist}
+        isActive={isWishlisted}
+        activeClass="border-rose-500/50 bg-rose-500/10 text-rose-400"
+      >
         <FiHeart className={isWishlisted ? 'fill-current' : ''} />
       </ActionIconButton>
       <ActionIconButton onClick={handleShare}>
@@ -266,7 +335,15 @@ function ProductActions({ allInStock, isWishlisted, handleAddToCart, handleWishl
   );
 }
 
-function OutOfStockActions({ subscribed, subscribing, user, handleSubscribe, handleUnsubscribe, handleWishlist, isWishlisted }) {
+function OutOfStockActions({
+  subscribed,
+  subscribing,
+  user,
+  handleSubscribe,
+  handleUnsubscribe,
+  handleWishlist,
+  isWishlisted,
+}) {
   return (
     <div className="space-y-3">
       <div className="flex gap-3">
@@ -279,19 +356,32 @@ function OutOfStockActions({ subscribed, subscribing, user, handleSubscribe, han
               : 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
           } disabled:opacity-50`}
         >
-          {subscribing
-            ? 'Please wait...'
-            : subscribed
-              ? <><FiBellOff /> Subscribed — Click to Unsubscribe</>
-              : <><FiBell /> Notify Me When Available</>}
+          {subscribing ? (
+            'Please wait...'
+          ) : subscribed ? (
+            <>
+              <FiBellOff /> Subscribed — Click to Unsubscribe
+            </>
+          ) : (
+            <>
+              <FiBell /> Notify Me When Available
+            </>
+          )}
         </button>
-        <ActionIconButton onClick={handleWishlist} isActive={isWishlisted} activeClass="border-rose-500/50 bg-rose-500/10 text-rose-400">
+        <ActionIconButton
+          onClick={handleWishlist}
+          isActive={isWishlisted}
+          activeClass="border-rose-500/50 bg-rose-500/10 text-rose-400"
+        >
           <FiHeart className={isWishlisted ? 'fill-current' : ''} />
         </ActionIconButton>
       </div>
       {!user && (
         <p className="text-slate-400 text-sm text-center">
-          <Link to="/login" className="text-primary-400 hover:underline">Login</Link> to get notified when this product is back in stock.
+          <Link to="/login" className="text-primary-400 hover:underline">
+            Login
+          </Link>{' '}
+          to get notified when this product is back in stock.
         </p>
       )}
     </div>
@@ -303,7 +393,9 @@ function ActionIconButton({ onClick, isActive, activeClass, children }) {
     <button
       onClick={onClick}
       className={`w-14 h-14 rounded-2xl flex items-center justify-center border transition-all ${
-        isActive ? activeClass : 'border-white/10 text-slate-400 hover:text-white'
+        isActive
+          ? activeClass
+          : 'border-white/10 text-slate-400 hover:text-white'
       }`}
     >
       {children}
@@ -334,13 +426,28 @@ function InfoBadges() {
 
 // ─── Product Info ──────────────────────────────────────────────────────────────
 
-function ProductInfo({ product, selectedSeller, quantity, setQuantity, isWishlisted, handleAddToCart, handleWishlist, handleShare, subscribed, subscribing, handleSubscribe, handleUnsubscribe }) {
-  const allInStock = product.sellers?.some(seller => seller.stock > 0);
-  const cheapestSeller = product.sellers?.reduce((min, seller) =>
-    seller.price < min.price ? seller : min, product.sellers[0]
+function ProductInfo({
+  product,
+  selectedSeller,
+  quantity,
+  setQuantity,
+  isWishlisted,
+  handleAddToCart,
+  handleWishlist,
+  handleShare,
+  subscribed,
+  subscribing,
+  handleSubscribe,
+  handleUnsubscribe,
+}) {
+  const allInStock = product.sellers?.some((seller) => seller.stock > 0);
+  const cheapestSeller = product.sellers?.reduce(
+    (min, seller) => (seller.price < min.price ? seller : min),
+    product.sellers[0],
   );
-  const highestRatedSeller = product.sellers?.reduce((max, seller) =>
-    seller.ratings > max.ratings ? seller : max, product.sellers[0]
+  const highestRatedSeller = product.sellers?.reduce(
+    (max, seller) => (seller.ratings > max.ratings ? seller : max),
+    product.sellers[0],
   );
 
   return (
@@ -350,19 +457,28 @@ function ProductInfo({ product, selectedSeller, quantity, setQuantity, isWishlis
         <StarRating rating={product.avgRating} size="sm" />
       </div>
 
-      <h1 className="font-display font-bold text-3xl text-white leading-snug">{product.name}</h1>
+      <h1 className="font-display font-bold text-3xl text-white leading-snug">
+        {product.name}
+      </h1>
 
       <div className="flex items-baseline gap-3">
-        <span className="text-4xl font-bold text-white">{formatPrice(product.lowestPrice)}</span>
+        <span className="text-4xl font-bold text-white">
+          {formatPrice(product.lowestPrice)}
+        </span>
         {product.highestPrice > product.lowestPrice && (
-          <span className="text-lg text-slate-500 line-through">{formatPrice(product.highestPrice)}</span>
+          <span className="text-lg text-slate-500 line-through">
+            {formatPrice(product.highestPrice)}
+          </span>
         )}
       </div>
 
       <SellerSelector
         sellers={product.sellers}
         selectedSeller={selectedSeller}
-        onSelect={(seller) => { setSelectedSeller(seller); setQuantity(1); }}
+        onSelect={(seller) => {
+          setSelectedSeller(seller);
+          setQuantity(1);
+        }}
         cheapestSeller={cheapestSeller}
         highestRatedSeller={highestRatedSeller}
       />
@@ -371,8 +487,10 @@ function ProductInfo({ product, selectedSeller, quantity, setQuantity, isWishlis
         <QuantitySelector
           quantity={quantity}
           stock={selectedSeller.stock}
-          onIncrement={() => setQuantity(prev => Math.min(selectedSeller.stock, prev + 1))}
-          onDecrement={() => setQuantity(prev => Math.max(1, prev - 1))}
+          onIncrement={() =>
+            setQuantity((prev) => Math.min(selectedSeller.stock, prev + 1))
+          }
+          onDecrement={() => setQuantity((prev) => Math.max(1, prev - 1))}
         />
       )}
 
@@ -406,11 +524,16 @@ function ProductInfo({ product, selectedSeller, quantity, setQuantity, isWishlis
 function DescriptionTab({ product }) {
   return (
     <div className="space-y-6">
-      <p className="text-slate-300 leading-relaxed whitespace-pre-line">{product.description}</p>
+      <p className="text-slate-300 leading-relaxed whitespace-pre-line">
+        {product.description}
+      </p>
       {product.specifications?.length > 0 && (
         <dl className="grid sm:grid-cols-2 gap-3">
           {product.specifications.map((specification) => (
-            <div key={specification.name} className="rounded-xl bg-white/5 px-4 py-3">
+            <div
+              key={specification.name}
+              className="rounded-xl bg-white/5 px-4 py-3"
+            >
               <dt className="text-slate-500 text-xs">{specification.name}</dt>
               <dd className="text-white text-sm mt-1">{specification.value}</dd>
             </div>
@@ -427,14 +550,30 @@ function VideosTab({ product }) {
       {product.videos.map((video, index) => (
         <div key={index} className="rounded-xl overflow-hidden bg-black/30">
           <video src={video.url} controls className="w-full aspect-video" />
-          {video.duration && <p className="text-slate-500 text-xs p-2">Duration: {Math.floor(video.duration)}s</p>}
+          {video.duration && (
+            <p className="text-slate-500 text-xs p-2">
+              Duration: {Math.floor(video.duration)}s
+            </p>
+          )}
         </div>
       ))}
     </div>
   );
 }
 
-function ReviewsTab({ product, user, selectedSeller, reviewRating, reviewComment, setReviewRating, setReviewComment, submittingReview, handleReviewSubmit, id, dispatch }) {
+function ReviewsTab({
+  product,
+  user,
+  selectedSeller,
+  reviewRating,
+  reviewComment,
+  setReviewRating,
+  setReviewComment,
+  submittingReview,
+  handleReviewSubmit,
+  id,
+  dispatch,
+}) {
   return (
     <div className="space-y-8">
       {user ? (
@@ -448,7 +587,9 @@ function ReviewsTab({ product, user, selectedSeller, reviewRating, reviewComment
                 onClick={() => setReviewRating(star)}
                 className="transition-transform hover:scale-110"
               >
-                <FiStar className={`text-2xl ${star <= reviewRating ? 'text-amber-400 fill-current' : 'text-slate-600'}`} />
+                <FiStar
+                  className={`text-2xl ${star <= reviewRating ? 'text-amber-400 fill-current' : 'text-slate-600'}`}
+                />
               </button>
             ))}
           </div>
@@ -458,24 +599,36 @@ function ReviewsTab({ product, user, selectedSeller, reviewRating, reviewComment
             placeholder="Share your experience with this product..."
             className="input-field min-h-[100px]"
           />
-          <button type="submit" disabled={submittingReview} className="btn-primary px-8 py-3 text-sm">
+          <button
+            type="submit"
+            disabled={submittingReview}
+            className="btn-primary px-8 py-3 text-sm"
+          >
             {submittingReview ? 'Submitting...' : 'Post Review'}
           </button>
         </form>
       ) : (
         <p className="text-slate-400 text-sm">
-          <Link to="/login" className="text-primary-400 hover:underline">Login</Link> to write a review.
+          <Link to="/login" className="text-primary-400 hover:underline">
+            Login
+          </Link>{' '}
+          to write a review.
         </p>
       )}
 
       {selectedSeller?.reviews?.map((review) => (
-        <div key={review._id} className="p-4 rounded-xl bg-white/5 border border-white/10">
+        <div
+          key={review._id}
+          className="p-4 rounded-xl bg-white/5 border border-white/10"
+        >
           <div className="flex justify-between mb-2">
             <div className="flex items-center gap-2">
               <p className="text-white text-sm font-bold">{review.name}</p>
               <StarRating rating={review.rating} size="xs" showCount={false} />
             </div>
-            <span className="text-slate-500 text-xs">{timeAgo(review.createdAt)}</span>
+            <span className="text-slate-500 text-xs">
+              {timeAgo(review.createdAt)}
+            </span>
           </div>
           <p className="text-slate-400 text-sm">{review.comment}</p>
         </div>
@@ -505,7 +658,10 @@ function QuestionsTab({
     <div className="space-y-6">
       {user ? (
         <form onSubmit={onQuestionSubmit} className="space-y-3">
-          <label htmlFor="product-question" className="block font-semibold text-white">
+          <label
+            htmlFor="product-question"
+            className="block font-semibold text-white"
+          >
             Ask a question
           </label>
           <textarea
@@ -519,67 +675,117 @@ function QuestionsTab({
             className="input-field min-h-[96px]"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">{questionText.length}/1000 characters</p>
-            <button type="submit" disabled={submittingQuestion} className="btn-primary px-6 py-2.5 text-sm">
+            <p className="text-xs text-slate-500">
+              {questionText.length}/1000 characters
+            </p>
+            <button
+              type="submit"
+              disabled={submittingQuestion}
+              className="btn-primary px-6 py-2.5 text-sm"
+            >
               {submittingQuestion ? 'Posting…' : 'Post question'}
             </button>
           </div>
         </form>
       ) : (
         <p className="text-sm text-slate-400">
-          <Link to="/login" className="text-primary-400 hover:underline">Sign in</Link> to ask a question.
+          <Link to="/login" className="text-primary-400 hover:underline">
+            Sign in
+          </Link>{' '}
+          to ask a question.
         </p>
       )}
 
-      {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      {loading && <p role="status" className="text-sm text-slate-400">Loading questions…</p>}
+      {error && (
+        <p role="alert" className="text-sm text-rose-300">
+          {error}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="text-sm text-slate-400">
+          Loading questions…
+        </p>
+      )}
       {!loading && questions.length === 0 && !error && (
         <div className="rounded-xl border border-white/10 bg-white/5 p-5 text-center">
-          <FiMessageCircle className="mx-auto mb-2 text-primary-400" size={22} />
+          <FiMessageCircle
+            className="mx-auto mb-2 text-primary-400"
+            size={22}
+          />
           <p className="font-medium text-white">No questions yet</p>
-          <p className="mt-1 text-sm text-slate-400">Be the first to ask about this product.</p>
+          <p className="mt-1 text-sm text-slate-400">
+            Be the first to ask about this product.
+          </p>
         </div>
       )}
 
       <div className="space-y-4">
         {questions.map((question) => (
-          <article key={question._id} className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
+          <article
+            key={question._id}
+            className="rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5"
+          >
             <div className="flex items-start gap-3">
-              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary-500/15 text-xs font-bold text-primary-300">Q</span>
+              <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary-500/15 text-xs font-bold text-primary-300">
+                Q
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="whitespace-pre-line text-sm font-medium text-white">{question.question}</p>
+                <p className="whitespace-pre-line text-sm font-medium text-white">
+                  {question.question}
+                </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Asked by {question.name} · {timeAgo(question.createdAt)}
                 </p>
                 <div className="mt-4 space-y-3">
                   {question.answers?.map((answer) => (
-                    <div key={answer._id} className="flex items-start gap-3 border-l-2 border-primary-500/40 pl-3">
-                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-slate-300">A</span>
+                    <div
+                      key={answer._id}
+                      className="flex items-start gap-3 border-l-2 border-primary-500/40 pl-3"
+                    >
+                      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-slate-300">
+                        A
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium text-white">{answer.name}</p>
+                          <p className="text-sm font-medium text-white">
+                            {answer.name}
+                          </p>
                           {answer.isSellerAnswer && (
                             <span className="rounded-full bg-primary-500/15 px-2 py-0.5 text-[10px] font-semibold text-primary-300">
                               Seller
                             </span>
                           )}
-                          <span className="text-xs text-slate-500">{timeAgo(answer.createdAt)}</span>
+                          <span className="text-xs text-slate-500">
+                            {timeAgo(answer.createdAt)}
+                          </span>
                         </div>
-                        <p className="mt-1 whitespace-pre-line text-sm text-slate-300">{answer.answer}</p>
+                        <p className="mt-1 whitespace-pre-line text-sm text-slate-300">
+                          {answer.answer}
+                        </p>
                       </div>
                     </div>
                   ))}
                 </div>
                 {canAnswer && (
-                  <form onSubmit={(event) => onAnswerSubmit(event, question._id)} className="mt-4 space-y-2">
-                    <label htmlFor={`answer-${question._id}`} className="sr-only">Answer this question</label>
+                  <form
+                    onSubmit={(event) => onAnswerSubmit(event, question._id)}
+                    className="mt-4 space-y-2"
+                  >
+                    <label
+                      htmlFor={`answer-${question._id}`}
+                      className="sr-only"
+                    >
+                      Answer this question
+                    </label>
                     <textarea
                       id={`answer-${question._id}`}
                       value={answerDrafts[question._id] || ''}
-                      onChange={(event) => setAnswerDrafts((previous) => ({
-                        ...previous,
-                        [question._id]: event.target.value,
-                      }))}
+                      onChange={(event) =>
+                        setAnswerDrafts((previous) => ({
+                          ...previous,
+                          [question._id]: event.target.value,
+                        }))
+                      }
                       placeholder="Write an answer as the product seller"
                       minLength={3}
                       maxLength={1200}
@@ -591,7 +797,9 @@ function QuestionsTab({
                       disabled={submittingAnswerId === question._id}
                       className="btn-secondary px-4 py-2 text-xs"
                     >
-                      {submittingAnswerId === question._id ? 'Posting…' : 'Post answer'}
+                      {submittingAnswerId === question._id
+                        ? 'Posting…'
+                        : 'Post answer'}
                     </button>
                   </form>
                 )}
@@ -602,7 +810,12 @@ function QuestionsTab({
       </div>
 
       {hasMore && (
-        <button type="button" onClick={onLoadMore} disabled={loading} className="btn-secondary w-full py-3 text-sm">
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loading}
+          className="btn-secondary w-full py-3 text-sm"
+        >
           {loading ? 'Loading…' : 'Load more questions'}
         </button>
       )}
@@ -619,20 +832,26 @@ function ProductRecommendations({ productId }) {
     let active = true;
     setLoading(true);
     setError('');
-    api.get(`/products/${productId}/recommendations`)
+    api
+      .get(`/products/${productId}/recommendations`)
       .then(({ data }) => {
         if (active) setProducts(data.products || []);
       })
       .catch((requestError) => {
         if (active) {
-          setError(requestError.response?.data?.message || 'Could not load recommendations.');
+          setError(
+            requestError.response?.data?.message ||
+              'Could not load recommendations.',
+          );
         }
       })
       .finally(() => {
         if (active) setLoading(false);
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [productId]);
 
   if (!loading && products.length === 0 && !error) return null;
@@ -641,18 +860,28 @@ function ProductRecommendations({ productId }) {
     <section className="mt-12" aria-labelledby="recommendations-title">
       <div className="mb-5">
         <p className="home-eyebrow">Related products</p>
-        <h2 id="recommendations-title" className="mt-2 font-display text-2xl font-bold text-white">
+        <h2
+          id="recommendations-title"
+          className="mt-2 font-display text-2xl font-bold text-white"
+        >
           You may also like
         </h2>
       </div>
       {error ? (
-        <p role="status" className="text-sm text-slate-400">{error}</p>
+        <p role="status" className="text-sm text-slate-400">
+          {error}
+        </p>
       ) : loading ? (
-        <p role="status" className="text-sm text-slate-400">Finding similar products…</p>
+        <p role="status" className="text-sm text-slate-400">
+          Finding similar products…
+        </p>
       ) : (
         <div className="product-grid marketplace-product-grid">
           {products.map((recommendedProduct) => (
-            <ProductCard key={recommendedProduct._id} product={recommendedProduct} />
+            <ProductCard
+              key={recommendedProduct._id}
+              product={recommendedProduct}
+            />
           ))}
         </div>
       )}
@@ -666,7 +895,9 @@ const ProductDetail = () => {
   const { id } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { currentProduct: product, loading } = useSelector((state) => state.product);
+  const { currentProduct: product, loading } = useSelector(
+    (state) => state.product,
+  );
   const { user } = useSelector((state) => state.auth);
   const { products: wishlistProducts } = useSelector((state) => state.wishlist);
 
@@ -692,27 +923,38 @@ const ProductDetail = () => {
 
   const isWishlisted = wishlistProducts.some((p) => p._id === id);
   const userId = user?.id || user?._id;
-  const canAnswerQuestions = Boolean(user && (
-    ['admin', 'sales_admin'].includes(user.role) ||
-    product?.sellers?.some((seller) => String(seller.seller?._id || seller.seller) === String(userId))
-  ));
+  const canAnswerQuestions = Boolean(
+    user &&
+    (['admin', 'sales_admin'].includes(user.role) ||
+      product?.sellers?.some(
+        (seller) =>
+          String(seller.seller?._id || seller.seller) === String(userId),
+      )),
+  );
 
-  const loadQuestions = useCallback(async (page = 1, append = false) => {
-    setQuestionsLoading(true);
-    setQuestionsError('');
-    try {
-      const { data } = await api.get(`/questions/${id}`, {
-        params: { page, limit: 10 },
-      });
-      setQuestions((previous) => append ? [...previous, ...data.questions] : data.questions);
-      setQuestionsPage(page);
-      setQuestionsHasMore(data.hasMore);
-    } catch (error) {
-      setQuestionsError(error.response?.data?.message || 'Could not load product questions.');
-    } finally {
-      setQuestionsLoading(false);
-    }
-  }, [id]);
+  const loadQuestions = useCallback(
+    async (page = 1, append = false) => {
+      setQuestionsLoading(true);
+      setQuestionsError('');
+      try {
+        const { data } = await api.get(`/questions/${id}`, {
+          params: { page, limit: 10 },
+        });
+        setQuestions((previous) =>
+          append ? [...previous, ...data.questions] : data.questions,
+        );
+        setQuestionsPage(page);
+        setQuestionsHasMore(data.hasMore);
+      } catch (error) {
+        setQuestionsError(
+          error.response?.data?.message || 'Could not load product questions.',
+        );
+      } finally {
+        setQuestionsLoading(false);
+      }
+    },
+    [id],
+  );
 
   useEffect(() => {
     dispatch(fetchProduct(id));
@@ -745,15 +987,27 @@ const ProductDetail = () => {
   const checkSubscription = async () => {
     try {
       const { data } = await api.get('/notifications/my');
-      const isSubscribed = data.notifications.some((n) => n.product === id && !n.notified);
+      const isSubscribed = data.notifications.some(
+        (n) => n.product === id && !n.notified,
+      );
       setSubscribed(isSubscribed);
     } catch {
       console.error('Failed to check subscription status');
     }
   };
 
-  if (loading) return <div className="pt-32 flex justify-center"><Loader size="lg" /></div>;
-  if (!product) return <div className="min-h-screen pt-32 text-center text-white">Product not found.</div>;
+  if (loading)
+    return (
+      <div className="pt-32 flex justify-center">
+        <Loader size="lg" />
+      </div>
+    );
+  if (!product)
+    return (
+      <div className="min-h-screen pt-32 text-center text-white">
+        Product not found.
+      </div>
+    );
 
   const handleAddToCart = () => {
     if (!user) return navigate('/login');
@@ -801,7 +1055,8 @@ const ProductDetail = () => {
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
     if (!user) return navigate('/login');
-    if (!reviewComment.trim()) return toast.error('Please write a review comment');
+    if (!reviewComment.trim())
+      return toast.error('Please write a review comment');
     if (!selectedSeller) return toast.error('Please select a seller');
 
     setSubmittingReview(true);
@@ -825,7 +1080,8 @@ const ProductDetail = () => {
   const handleQuestionSubmit = async (event) => {
     event.preventDefault();
     if (!user) return navigate('/login');
-    if (questionText.trim().length < 5) return toast.error('Please enter a question with at least 5 characters.');
+    if (questionText.trim().length < 5)
+      return toast.error('Please enter a question with at least 5 characters.');
 
     setSubmittingQuestion(true);
     try {
@@ -834,7 +1090,9 @@ const ProductDetail = () => {
       await loadQuestions();
       toast.success('Your question was posted.');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Could not post your question.');
+      toast.error(
+        error.response?.data?.message || 'Could not post your question.',
+      );
     } finally {
       setSubmittingQuestion(false);
     }
@@ -843,7 +1101,8 @@ const ProductDetail = () => {
   const handleAnswerSubmit = async (event, questionId) => {
     event.preventDefault();
     const answer = answerDrafts[questionId]?.trim();
-    if (!answer || answer.length < 3) return toast.error('Please enter an answer with at least 3 characters.');
+    if (!answer || answer.length < 3)
+      return toast.error('Please enter an answer with at least 3 characters.');
 
     setSubmittingAnswerId(questionId);
     try {
@@ -852,7 +1111,9 @@ const ProductDetail = () => {
       await loadQuestions(questionsPage);
       toast.success('Your answer was posted.');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Could not post your answer.');
+      toast.error(
+        error.response?.data?.message || 'Could not post your answer.',
+      );
     } finally {
       setSubmittingAnswerId('');
     }
@@ -864,7 +1125,10 @@ const ProductDetail = () => {
 
   return (
     <div className="min-h-screen pt-24 pb-16 px-4 max-w-6xl mx-auto">
-      <Link to="/products" className="flex items-center gap-2 text-sm text-slate-400 mb-6 hover:text-white">
+      <Link
+        to="/products"
+        className="flex items-center gap-2 text-sm text-slate-400 mb-6 hover:text-white"
+      >
         <FiArrowLeft /> Products
       </Link>
 
@@ -895,10 +1159,18 @@ const ProductDetail = () => {
 
       <div className="rounded-2xl overflow-hidden border border-white/10">
         <div className="flex overflow-x-auto border-b border-white/10 bg-white/5">
-          <TabButton label="Description" isActive={activeTab === 'description'} onClick={() => setActiveTab('description')} />
+          <TabButton
+            label="Description"
+            isActive={activeTab === 'description'}
+            onClick={() => setActiveTab('description')}
+          />
           {product.videos?.length > 0 && (
             <TabButton
-              label={<span className="flex items-center gap-1"><FiPlay size={12} /> Videos ({product.videos.length})</span>}
+              label={
+                <span className="flex items-center gap-1">
+                  <FiPlay size={12} /> Videos ({product.videos.length})
+                </span>
+              }
               isActive={activeTab === 'videos'}
               onClick={() => setActiveTab('videos')}
             />

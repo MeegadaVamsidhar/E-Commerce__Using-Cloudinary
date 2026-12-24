@@ -1,14 +1,15 @@
 const nodemailer = require('nodemailer');
 
-const isEmailConfigured = () => Boolean(
-  process.env.SMTP_HOST &&
-  Number.isInteger(Number(process.env.SMTP_PORT)) &&
-  Number(process.env.SMTP_PORT) > 0 &&
-  process.env.SMTP_USER &&
-  process.env.SMTP_PASS &&
-  process.env.FROM_NAME &&
-  process.env.FROM_EMAIL
-);
+const isEmailConfigured = () =>
+  Boolean(
+    process.env.SMTP_HOST &&
+    Number.isInteger(Number(process.env.SMTP_PORT)) &&
+    Number(process.env.SMTP_PORT) > 0 &&
+    process.env.SMTP_USER &&
+    process.env.SMTP_PASS &&
+    process.env.FROM_NAME &&
+    process.env.FROM_EMAIL,
+  );
 
 const sendEmail = async ({ to, subject, html }) => {
   if (!isEmailConfigured()) {
@@ -51,7 +52,7 @@ const orderConfirmationTemplate = (order, user) => `
           <td style="padding:8px; border-bottom:1px solid #eee;">x${item.quantity}</td>
           <td style="padding:8px; border-bottom:1px solid #eee;">₹${item.price}</td>
         </tr>
-      `
+      `,
         )
         .join('')}
     </table>

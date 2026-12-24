@@ -1,38 +1,42 @@
-import { useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
-import { FiArrowRight, FiShield, FiTruck, FiRefreshCw } from 'react-icons/fi'
-import { fetchFeatured, fetchCategories } from '../redux/slices/productSlice'
-import ProductCard from '../components/product/ProductCard'
-import SkeletonCard from '../components/common/SkeletonCard'
-import CloudinaryImageGallery from '../components/product/CloudinaryImageGallery'
-import { formatPrice } from '../utils/helpers'
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import { FiArrowRight, FiShield, FiTruck, FiRefreshCw } from 'react-icons/fi';
+import { fetchFeatured, fetchCategories } from '../redux/slices/productSlice';
+import ProductCard from '../components/product/ProductCard';
+import SkeletonCard from '../components/common/SkeletonCard';
+import CloudinaryImageGallery from '../components/product/CloudinaryImageGallery';
+import { formatPrice } from '../utils/helpers';
 
-const CATEGORY_MARKS = ['01', '02', '03', '04', '05', '06', '07', '08']
+const CATEGORY_MARKS = ['01', '02', '03', '04', '05', '06', '07', '08'];
 const DEFAULT_CATEGORIES = [
   { name: 'Electronics', slug: 'electronics' },
   { name: 'Fashion', slug: 'fashion' },
   { name: 'Home & Living', slug: 'home-living' },
   { name: 'Beauty', slug: 'beauty' },
   { name: 'Sports & Outdoors', slug: 'sports-outdoors' },
-]
+];
 
 const Home = () => {
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
-  const { featured, categories, featuredLoading } = useSelector((state) => state.product)
-  const { user } = useSelector((state) => state.auth)
-  const heroProduct = featured.find((product) => product.images?.[0]?.url) || featured[0]
-  const displayCategories = categories.length > 0 ? categories : DEFAULT_CATEGORIES
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const { featured, categories, featuredLoading } = useSelector(
+    (state) => state.product,
+  );
+  const { user } = useSelector((state) => state.auth);
+  const heroProduct =
+    featured.find((product) => product.images?.[0]?.url) || featured[0];
+  const displayCategories =
+    categories.length > 0 ? categories : DEFAULT_CATEGORIES;
 
   useEffect(() => {
     if (['admin', 'sales_admin'].includes(user?.role)) {
-      navigate('/admin', { replace: true })
-      return
+      navigate('/admin', { replace: true });
+      return;
     }
-    dispatch(fetchFeatured())
-    dispatch(fetchCategories())
-  }, [dispatch, navigate, user?.role])
+    dispatch(fetchFeatured());
+    dispatch(fetchCategories());
+  }, [dispatch, navigate, user?.role]);
 
   return (
     <div className="marketplace-page marketplace-home min-h-screen pt-16 md:pt-[108px]">
@@ -41,24 +45,36 @@ const Home = () => {
           <div className="max-w-2xl">
             <p className="home-eyebrow">Good finds, made simple</p>
             <h1 className="font-display mt-3 text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Everyday things.<br />
+              Everyday things.
+              <br />
               <span className="gradient-text">A little better.</span>
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-6 text-slate-400 sm:mt-5 sm:text-base sm:leading-7">
-              Thoughtfully picked essentials across home, tech, style, and more. Find what you need, enjoy a smoother checkout, and follow every order.
+              Thoughtfully picked essentials across home, tech, style, and more.
+              Find what you need, enjoy a smoother checkout, and follow every
+              order.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/products" className="btn-primary px-6 py-3">
                 Explore the shop <FiArrowRight size={17} />
               </Link>
-              <Link to="/products?isFeatured=true" className="btn-secondary px-6 py-3">
+              <Link
+                to="/products?isFeatured=true"
+                className="btn-secondary px-6 py-3"
+              >
                 Featured picks
               </Link>
             </div>
             <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500 sm:text-sm">
-              <span className="flex items-center gap-2"><FiShield className="text-primary-400" /> Secure checkout</span>
-              <span className="flex items-center gap-2"><FiTruck className="text-primary-400" /> Order tracking</span>
-              <span className="flex items-center gap-2"><FiRefreshCw className="text-primary-400" /> Order updates</span>
+              <span className="flex items-center gap-2">
+                <FiShield className="text-primary-400" /> Secure checkout
+              </span>
+              <span className="flex items-center gap-2">
+                <FiTruck className="text-primary-400" /> Order tracking
+              </span>
+              <span className="flex items-center gap-2">
+                <FiRefreshCw className="text-primary-400" /> Order updates
+              </span>
             </div>
           </div>
 
@@ -73,18 +89,33 @@ const Home = () => {
             ) : (
               <div className="home-hero-placeholder" aria-hidden="true">
                 <div className="home-hero-art">
-                  <span className="home-hero-art-label">SHOPNOVA / EVERYDAY</span>
-                  <span className="home-hero-art-copy">Good finds,<br />thoughtfully picked.</span>
+                  <span className="home-hero-art-label">
+                    SHOPNOVA / EVERYDAY
+                  </span>
+                  <span className="home-hero-art-copy">
+                    Good finds,
+                    <br />
+                    thoughtfully picked.
+                  </span>
                 </div>
               </div>
             )}
             {heroProduct && (
-              <Link to={`/products/${heroProduct._id}`} className="home-hero-product">
+              <Link
+                to={`/products/${heroProduct._id}`}
+                className="home-hero-product"
+              >
                 <div>
-                  <p className="text-xs uppercase tracking-wider text-slate-500">A good place to start</p>
-                  <p className="mt-1 font-semibold text-white">{heroProduct.name}</p>
+                  <p className="text-xs uppercase tracking-wider text-slate-500">
+                    A good place to start
+                  </p>
+                  <p className="mt-1 font-semibold text-white">
+                    {heroProduct.name}
+                  </p>
                 </div>
-                <span className="font-semibold text-primary-400">{formatPrice(heroProduct.lowestPrice)}</span>
+                <span className="font-semibold text-primary-400">
+                  {formatPrice(heroProduct.lowestPrice)}
+                </span>
               </Link>
             )}
           </div>
@@ -95,9 +126,14 @@ const Home = () => {
         <div className="mb-5 flex items-end justify-between gap-4">
           <div>
             <p className="home-eyebrow">Browse your way</p>
-            <h2 className="section-title mt-2 text-3xl sm:text-4xl">Shop by category</h2>
+            <h2 className="section-title mt-2 text-3xl sm:text-4xl">
+              Shop by category
+            </h2>
           </div>
-          <Link to="/products" className="hidden items-center gap-2 text-sm text-primary-400 hover:text-primary-300 sm:flex">
+          <Link
+            to="/products"
+            className="hidden items-center gap-2 text-sm text-primary-400 hover:text-primary-300 sm:flex"
+          >
             All products <FiArrowRight size={15} />
           </Link>
         </div>
@@ -108,9 +144,14 @@ const Home = () => {
               to={`/products?category=${encodeURIComponent(category.slug || category.name)}`}
               className="home-category group"
             >
-              <span className="text-xs font-medium text-primary-400">{CATEGORY_MARKS[index % CATEGORY_MARKS.length]}</span>
+              <span className="text-xs font-medium text-primary-400">
+                {CATEGORY_MARKS[index % CATEGORY_MARKS.length]}
+              </span>
               <span className="font-medium text-white">{category.name}</span>
-              <FiArrowRight size={15} className="text-slate-500 transition-transform group-hover:translate-x-1" />
+              <FiArrowRight
+                size={15}
+                className="text-slate-500 transition-transform group-hover:translate-x-1"
+              />
             </Link>
           ))}
         </div>
@@ -121,7 +162,9 @@ const Home = () => {
           <div>
             <p className="home-eyebrow">Picked for you</p>
             <h2 className="section-title mt-2 text-3xl sm:text-4xl">
-              {featured.length > 0 ? 'Featured products' : 'Items from Cloudinary'}
+              {featured.length > 0
+                ? 'Featured products'
+                : 'Items from Cloudinary'}
             </h2>
             <p className="mt-2 text-sm text-slate-400">
               {featured.length > 0
@@ -137,16 +180,23 @@ const Home = () => {
           </Link>
         </div>
         {featuredLoading ? (
-          <div className="product-grid">{Array.from({ length: 4 }).map((_, index) => <SkeletonCard key={index} />)}</div>
+          <div className="product-grid">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <SkeletonCard key={index} />
+            ))}
+          </div>
         ) : featured.length > 0 ? (
-          <div className="product-grid marketplace-product-grid">{featured.slice(0, 4).map((product) => <ProductCard key={product._id} product={product} />)}</div>
+          <div className="product-grid marketplace-product-grid">
+            {featured.slice(0, 4).map((product) => (
+              <ProductCard key={product._id} product={product} />
+            ))}
+          </div>
         ) : (
           <CloudinaryImageGallery />
         )}
       </section>
-
     </div>
-  )
-}
+  );
+};
 
-export default Home
+export default Home;

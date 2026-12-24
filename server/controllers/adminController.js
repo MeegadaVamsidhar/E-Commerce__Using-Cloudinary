@@ -27,7 +27,10 @@ function getEndOfLastMonth(date) {
 const EXCLUDED_CANCELLED = { orderStatus: { $ne: 'Cancelled' } };
 
 function calculateOrderItemRevenue(order) {
-  return order.orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  return order.orderItems.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0,
+  );
 }
 
 async function updateGroupStats(productGroupId) {
@@ -37,11 +40,14 @@ async function updateGroupStats(productGroupId) {
   });
 
   const prices = approvedSellers.map((s) => s.price);
-  const totalReviews = approvedSellers.reduce((sum, s) => sum + s.numReviews, 0);
+  const totalReviews = approvedSellers.reduce(
+    (sum, s) => sum + s.numReviews,
+    0,
+  );
 
   const weightedRatingSum = approvedSellers.reduce(
     (sum, s) => sum + s.ratings * s.numReviews,
-    0
+    0,
   );
   const avgRating = totalReviews > 0 ? weightedRatingSum / totalReviews : 0;
 
@@ -86,14 +92,30 @@ const TOP_PRODUCTS_PIPELINE = [
     $group: {
       _id: '$orderItems.product',
       totalSold: { $sum: '$orderItems.quantity' },
-      revenue: { $sum: { $multiply: ['$orderItems.price', '$orderItems.quantity'] } },
+      revenue: {
+        $sum: { $multiply: ['$orderItems.price', '$orderItems.quantity'] },
+      },
     },
   },
   { $sort: { totalSold: -1 } },
   { $limit: 5 },
-  { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'productData' } },
+  {
+    $lookup: {
+      from: 'products',
+      localField: '_id',
+      foreignField: '_id',
+      as: 'productData',
+    },
+  },
   { $addFields: { product: { $arrayElemAt: ['$productData', 0] } } },
-  { $lookup: { from: 'productgroups', localField: 'product.productGroup', foreignField: '_id', as: 'groupData' } },
+  {
+    $lookup: {
+      from: 'productgroups',
+      localField: 'product.productGroup',
+      foreignField: '_id',
+      as: 'groupData',
+    },
+  },
   { $addFields: { group: { $arrayElemAt: ['$groupData', 0] } } },
   {
     $project: {
@@ -115,14 +137,30 @@ function topSellingItemsPipeline(startDate) {
       $group: {
         _id: '$orderItems.product',
         totalSold: { $sum: '$orderItems.quantity' },
-        revenue: { $sum: { $multiply: ['$orderItems.price', '$orderItems.quantity'] } },
+        revenue: {
+          $sum: { $multiply: ['$orderItems.price', '$orderItems.quantity'] },
+        },
       },
     },
     { $sort: { totalSold: -1 } },
     { $limit: 10 },
-    { $lookup: { from: 'products', localField: '_id', foreignField: '_id', as: 'productData' } },
+    {
+      $lookup: {
+        from: 'products',
+        localField: '_id',
+        foreignField: '_id',
+        as: 'productData',
+      },
+    },
     { $addFields: { product: { $arrayElemAt: ['$productData', 0] } } },
-    { $lookup: { from: 'productgroups', localField: 'product.productGroup', foreignField: '_id', as: 'groupData' } },
+    {
+      $lookup: {
+        from: 'productgroups',
+        localField: 'product.productGroup',
+        foreignField: '_id',
+        as: 'groupData',
+      },
+    },
     { $addFields: { group: { $arrayElemAt: ['$groupData', 0] } } },
     {
       $project: {
@@ -151,10 +189,17 @@ exports.getAdminStats = async (request, response, next) => {
 
     const totalOrders = await Order.countDocuments();
     const totalUsers = await User.countDocuments({ role: 'user' });
-    const pendingOrders = await Order.countDocuments({ orderStatus: 'Pending' });
+    const pendingOrders = await Order.countDocuments({
+      orderStatus: 'Pending',
+    });
 
     const [thisMonth] = await Order.aggregate([
-      { $match: { ...EXCLUDED_CANCELLED, createdAt: { $gte: getStartOfMonth(today) } } },
+      {
+        $match: {
+          ...EXCLUDED_CANCELLED,
+          createdAt: { $gte: getStartOfMonth(today) },
+        },
+      },
       { $group: { _id: null, total: { $sum: '$totalPrice' } } },
     ]);
 
@@ -193,7 +238,9 @@ exports.getAdminStats = async (request, response, next) => {
 
     const outOfStockProducts = await Product.countDocuments({ stock: 0 });
     const totalNotifications = await Notification.countDocuments();
-    const pendingNotifications = await Notification.countDocuments({ notified: false });
+    const pendingNotifications = await Notification.countDocuments({
+      notified: false,
+    });
 
     response.json({
       stats: {
@@ -222,7 +269,9 @@ exports.getAdminProducts = async (request, response, next) => {
   try {
     const groups = await ProductGroup.find().sort('-createdAt').lean();
     const groupIds = groups.map((group) => group._id);
-    const listings = await Product.find({ productGroup: { $in: groupIds } }).sort({ price: 1 }).lean();
+    const listings = await Product.find({ productGroup: { $in: groupIds } })
+      .sort({ price: 1 })
+      .lean();
     const listingsByGroup = new Map();
     for (const listing of listings) {
       const key = listing.productGroup.toString();
@@ -233,12 +282,16 @@ exports.getAdminProducts = async (request, response, next) => {
 
     const products = groups.map((group) => {
       const offers = listingsByGroup.get(group._id.toString()) || [];
-      const adminOffer = offers.find((offer) => offer.seller.toString() === request.user._id.toString());
+      const adminOffer = offers.find(
+        (offer) => offer.seller.toString() === request.user._id.toString(),
+      );
       return {
         ...group,
         price: adminOffer?.price ?? group.lowestPrice,
         originalPrice: adminOffer?.originalPrice,
-        stock: adminOffer?.stock ?? offers.reduce((total, offer) => total + offer.stock, 0),
+        stock:
+          adminOffer?.stock ??
+          offers.reduce((total, offer) => total + offer.stock, 0),
         ratings: group.avgRating,
         numReviews: group.totalReviews,
       };
@@ -270,7 +323,9 @@ exports.createAdminProduct = async (request, response, next) => {
       (images !== undefined && !isValidMediaList(images, 5)) ||
       (videos !== undefined && !isValidMediaList(videos, 3))
     ) {
-      return response.status(400).json({ message: 'Product media is invalid.' });
+      return response
+        .status(400)
+        .json({ message: 'Product media is invalid.' });
     }
 
     const productGroup = await ProductGroup.create({
@@ -311,12 +366,17 @@ exports.createAdminProduct = async (request, response, next) => {
 exports.updateAdminProduct = async (request, response, next) => {
   try {
     const previousGroup = await ProductGroup.findById(request.params.id);
-    if (!previousGroup) return response.status(404).json({ message: 'Product not found' });
+    if (!previousGroup)
+      return response.status(404).json({ message: 'Product not found' });
     if (
-      (request.body.images !== undefined && !isValidMediaList(request.body.images, 5)) ||
-      (request.body.videos !== undefined && !isValidMediaList(request.body.videos, 3))
+      (request.body.images !== undefined &&
+        !isValidMediaList(request.body.images, 5)) ||
+      (request.body.videos !== undefined &&
+        !isValidMediaList(request.body.videos, 3))
     ) {
-      return response.status(400).json({ message: 'Product media is invalid.' });
+      return response
+        .status(400)
+        .json({ message: 'Product media is invalid.' });
     }
 
     const groupFields = [
@@ -332,7 +392,8 @@ exports.updateAdminProduct = async (request, response, next) => {
     ];
     const groupUpdates = {};
     for (const field of groupFields) {
-      if (request.body[field] !== undefined) groupUpdates[field] = request.body[field];
+      if (request.body[field] !== undefined)
+        groupUpdates[field] = request.body[field];
     }
     const mediaToRemove = [
       ...(request.body.images !== undefined
@@ -346,14 +407,16 @@ exports.updateAdminProduct = async (request, response, next) => {
     const updatedGroup = await ProductGroup.findByIdAndUpdate(
       request.params.id,
       { $set: groupUpdates },
-      { new: true, runValidators: true }
+      { new: true, runValidators: true },
     );
-    if (!updatedGroup) return response.status(404).json({ message: 'Product not found' });
+    if (!updatedGroup)
+      return response.status(404).json({ message: 'Product not found' });
 
     const listingFields = ['price', 'originalPrice', 'stock'];
     const listingUpdates = {};
     for (const field of listingFields) {
-      if (request.body[field] !== undefined) listingUpdates[field] = request.body[field];
+      if (request.body[field] !== undefined)
+        listingUpdates[field] = request.body[field];
     }
 
     let listing = await Product.findOne({
@@ -413,7 +476,8 @@ exports.updateAdminProduct = async (request, response, next) => {
 exports.deleteAdminProduct = async (request, response, next) => {
   try {
     const productGroup = await ProductGroup.findById(request.params.id);
-    if (!productGroup) return response.status(404).json({ message: 'Product not found' });
+    if (!productGroup)
+      return response.status(404).json({ message: 'Product not found' });
 
     await Product.deleteMany({ productGroup: request.params.id });
     await ProductGroup.findByIdAndDelete(request.params.id);
@@ -472,7 +536,9 @@ exports.getAdminUsers = async (request, response, next) => {
   try {
     const filter = request.user.role === 'sales_admin' ? { role: 'user' } : {};
     const users = await User.find(filter)
-      .select('_id name email role avatar isSeller createdAt sellerInfo.storeName sellerInfo.status adminRequestStatus')
+      .select(
+        '_id name email role avatar isSeller createdAt sellerInfo.storeName sellerInfo.status adminRequestStatus',
+      )
       .sort('-createdAt');
     const usersWithOwnerFlag = users.map((user) => ({
       ...user.toObject(),
@@ -502,7 +568,9 @@ exports.approveAdminRequest = async (request, response, next) => {
       adminRequestStatus: 'pending',
     });
     if (!user) {
-      return response.status(404).json({ message: 'Pending admin request not found' });
+      return response
+        .status(404)
+        .json({ message: 'Pending admin request not found' });
     }
 
     user.role = 'sales_admin';
@@ -523,7 +591,9 @@ exports.rejectAdminRequest = async (request, response, next) => {
       adminRequestStatus: 'pending',
     });
     if (!user) {
-      return response.status(404).json({ message: 'Pending admin request not found' });
+      return response
+        .status(404)
+        .json({ message: 'Pending admin request not found' });
     }
 
     user.adminRequestStatus = 'rejected';
@@ -600,7 +670,7 @@ exports.approveProduct = async (request, response, next) => {
     const product = await Product.findByIdAndUpdate(
       request.params.id,
       { approvalStatus: 'approved', rejectionReason: '' },
-      { new: true }
+      { new: true },
     );
 
     if (product && product.productGroup) {
@@ -620,7 +690,7 @@ exports.rejectProduct = async (request, response, next) => {
     const product = await Product.findByIdAndUpdate(
       request.params.id,
       { approvalStatus: 'rejected', rejectionReason: reason },
-      { new: true }
+      { new: true },
     );
 
     if (product && product.productGroup) {
@@ -660,7 +730,7 @@ exports.markNotificationSent = async (request, response, next) => {
     const notification = await Notification.findByIdAndUpdate(
       request.params.id,
       { notified: true, notifiedAt: Date.now() },
-      { new: true }
+      { new: true },
     );
     response.json({ message: 'Notification marked as sent', notification });
   } catch (error) {
@@ -673,12 +743,14 @@ exports.markNotificationSent = async (request, response, next) => {
 exports.getInventoryStats = async (request, response, next) => {
   try {
     const productGroups = await ProductGroup.find().select(
-      'name category brand images sellerCount lowestPrice highestPrice avgRating totalReviews'
+      'name category brand images sellerCount lowestPrice highestPrice avgRating totalReviews',
     );
 
     const approvedSellers = await Product.find({ approvalStatus: 'approved' })
       .populate('seller', 'name email sellerInfo')
-      .select('name category brand price stock seller productGroup ratings numReviews');
+      .select(
+        'name category brand price stock seller productGroup ratings numReviews',
+      );
 
     const inventoryByCategory = {};
 
@@ -699,20 +771,20 @@ exports.getInventoryStats = async (request, response, next) => {
 
     for (const categoryData of Object.values(inventoryByCategory)) {
       const uniqueSellerIds = new Set(
-        categoryData.products.map((p) => p.seller?._id.toString())
+        categoryData.products.map((p) => p.seller?._id.toString()),
       );
       categoryData.sellerCount = uniqueSellerIds.size;
     }
 
     const lowStockListings = approvedSellers.filter(
-      (s) => s.stock <= 10 && s.stock > 0
+      (s) => s.stock <= 10 && s.stock > 0,
     );
     const outOfStockListings = approvedSellers.filter((s) => s.stock === 0);
 
     const totalStock = approvedSellers.reduce((sum, s) => sum + s.stock, 0);
     const totalInventoryValue = approvedSellers.reduce(
       (sum, s) => sum + s.price * s.stock,
-      0
+      0,
     );
 
     response.json({
@@ -744,7 +816,10 @@ exports.getSalesStats = async (request, response, next) => {
       .populate('user', 'name')
       .sort('-createdAt');
 
-    const totalRevenue = orders.reduce((sum, order) => sum + order.totalPrice, 0);
+    const totalRevenue = orders.reduce(
+      (sum, order) => sum + order.totalPrice,
+      0,
+    );
     const totalOrders = orders.length;
     const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
@@ -779,7 +854,9 @@ exports.getSalesStats = async (request, response, next) => {
 
     const sellerDetails = await Promise.all(
       Object.entries(sellerSales).map(async ([sellerId, data]) => {
-        const seller = await User.findById(sellerId).select('name email sellerInfo');
+        const seller = await User.findById(sellerId).select(
+          'name email sellerInfo',
+        );
         const commissionRate = seller?.sellerInfo?.commissionRate || 10;
         const commissionAmount = (data.totalRevenue * commissionRate) / 100;
 
@@ -788,10 +865,11 @@ exports.getSalesStats = async (request, response, next) => {
           ...data,
           commission: commissionAmount,
           sellerEarnings: data.totalRevenue - commissionAmount,
-          sellerName: seller?.sellerInfo?.storeName || seller?.name || 'Unknown',
+          sellerName:
+            seller?.sellerInfo?.storeName || seller?.name || 'Unknown',
           commissionRate,
         };
-      })
+      }),
     );
 
     const revenueChartData = Object.entries(dailyRevenue).map(
@@ -799,11 +877,11 @@ exports.getSalesStats = async (request, response, next) => {
         date,
         revenue,
         orders: dailyOrders[date] || 0,
-      })
+      }),
     );
 
     const topSellingItemsData = await Order.aggregate(
-      topSellingItemsPipeline(startDate)
+      topSellingItemsPipeline(startDate),
     );
 
     response.json({
@@ -812,7 +890,7 @@ exports.getSalesStats = async (request, response, next) => {
       avgOrderValue,
       revenueChartData,
       sellerSales: sellerDetails.sort(
-        (a, b) => b.totalRevenue - a.totalRevenue
+        (a, b) => b.totalRevenue - a.totalRevenue,
       ),
       topSellingItems: topSellingItemsData,
       orders,
@@ -843,7 +921,9 @@ exports.getDeliveryStats = async (request, response, next) => {
     ]);
 
     const pendingOrders = orders.filter((o) => o.orderStatus === 'Pending');
-    const processingOrders = orders.filter((o) => o.orderStatus === 'Processing');
+    const processingOrders = orders.filter(
+      (o) => o.orderStatus === 'Processing',
+    );
     const shippedOrders = orders.filter((o) => o.orderStatus === 'Shipped');
     const deliveredOrders = orders.filter((o) => o.orderStatus === 'Delivered');
     const cancelledOrders = orders.filter((o) => o.orderStatus === 'Cancelled');
@@ -862,16 +942,18 @@ exports.getDeliveryStats = async (request, response, next) => {
 
     const onTimeDeliveries = deliveredOrders.filter((order) => {
       if (!order.deliveredAt) return false;
-      return millisToDays(
-        new Date(order.deliveredAt) - new Date(order.createdAt)
-      ) <= 7;
+      return (
+        millisToDays(new Date(order.deliveredAt) - new Date(order.createdAt)) <=
+        7
+      );
     });
 
     const delayedDeliveries = deliveredOrders.filter((order) => {
       if (!order.deliveredAt) return false;
-      return millisToDays(
-        new Date(order.deliveredAt) - new Date(order.createdAt)
-      ) > 7;
+      return (
+        millisToDays(new Date(order.deliveredAt) - new Date(order.createdAt)) >
+        7
+      );
     });
 
     const deliveryPerformance = {
@@ -885,8 +967,7 @@ exports.getDeliveryStats = async (request, response, next) => {
 
     const recentShipments = orders
       .filter(
-        (o) =>
-          o.orderStatus === 'Shipped' || o.orderStatus === 'Processing'
+        (o) => o.orderStatus === 'Shipped' || o.orderStatus === 'Processing',
       )
       .slice(0, 10);
 
@@ -942,14 +1023,12 @@ exports.getCommissionStats = async (request, response, next) => {
     }
 
     const allSellers = await User.find({ isSeller: true }).select(
-      'name email sellerInfo'
+      'name email sellerInfo',
     );
 
     const commissionData = await Promise.all(
       Object.entries(sellerCommissionMap).map(async ([sellerId, data]) => {
-        const seller = allSellers.find(
-          (s) => s._id.toString() === sellerId
-        );
+        const seller = allSellers.find((s) => s._id.toString() === sellerId);
         const commissionRate = seller?.sellerInfo?.commissionRate || 10;
         const commissionAmount = (data.totalRevenue * commissionRate) / 100;
 
@@ -964,27 +1043,27 @@ exports.getCommissionStats = async (request, response, next) => {
           sellerEmail: seller?.email || '',
           sellerStatus: seller?.sellerInfo?.status || 'unknown',
         };
-      })
+      }),
     );
 
     const totalPlatformCommission = commissionData.reduce(
       (sum, entry) => sum + entry.totalCommission,
-      0
+      0,
     );
     const totalSellerEarnings = commissionData.reduce(
       (sum, entry) => sum + entry.totalEarnings,
-      0
+      0,
     );
     const totalGrossRevenue = commissionData.reduce(
       (sum, entry) => sum + entry.totalRevenue,
-      0
+      0,
     );
 
     const sortedByCommission = [...commissionData].sort(
-      (a, b) => b.totalCommission - a.totalCommission
+      (a, b) => b.totalCommission - a.totalCommission,
     );
     const sortedByEarnings = [...commissionData].sort(
-      (a, b) => b.totalEarnings - a.totalEarnings
+      (a, b) => b.totalEarnings - a.totalEarnings,
     );
 
     const sellersWithNoSales = allSellers
@@ -1003,7 +1082,8 @@ exports.getCommissionStats = async (request, response, next) => {
       totalSellerEarnings,
       platformMargin:
         totalGrossRevenue > 0
-          ? Math.round((totalPlatformCommission / totalGrossRevenue) * 1000) / 10
+          ? Math.round((totalPlatformCommission / totalGrossRevenue) * 1000) /
+            10
           : 0,
       commissionData: sortedByCommission,
       topEarners: sortedByEarnings.slice(0, 5),

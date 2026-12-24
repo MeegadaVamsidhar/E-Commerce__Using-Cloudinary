@@ -8,7 +8,7 @@ const ProductGroup = require('../models/ProductGroup');
 const createReview = asyncHandler(async (req, res) => {
   const { rating, comment, sellerId } = req.body;
   const targetSellerId = sellerId || req.params.productId;
-  
+
   const product = await Product.findById(targetSellerId);
 
   if (!product) {
@@ -18,7 +18,7 @@ const createReview = asyncHandler(async (req, res) => {
 
   // Check if already reviewed this seller
   const alreadyReviewed = product.reviews.find(
-    (r) => r.user.toString() === req.user._id.toString()
+    (r) => r.user.toString() === req.user._id.toString(),
   );
 
   if (alreadyReviewed) {
@@ -36,16 +36,22 @@ const createReview = asyncHandler(async (req, res) => {
   }
 
   product.ratings =
-    product.reviews.reduce((acc, r) => acc + r.rating, 0) / product.reviews.length;
+    product.reviews.reduce((acc, r) => acc + r.rating, 0) /
+    product.reviews.length;
 
   await product.save();
 
   // Update group stats
-  const allSellers = await Product.find({ productGroup: product.productGroup, approvalStatus: 'approved' });
+  const allSellers = await Product.find({
+    productGroup: product.productGroup,
+    approvalStatus: 'approved',
+  });
   const totalReviews = allSellers.reduce((sum, s) => sum + s.numReviews, 0);
-  const avgRating = totalReviews > 0
-    ? allSellers.reduce((sum, s) => sum + (s.ratings * s.numReviews), 0) / totalReviews
-    : 0;
+  const avgRating =
+    totalReviews > 0
+      ? allSellers.reduce((sum, s) => sum + s.ratings * s.numReviews, 0) /
+        totalReviews
+      : 0;
 
   await ProductGroup.findByIdAndUpdate(product.productGroup, {
     totalReviews,
@@ -60,13 +66,17 @@ const createReview = asyncHandler(async (req, res) => {
 // @access Public
 const getProductReviews = asyncHandler(async (req, res) => {
   // Could be a product group ID or seller product ID
-  let sellers = await Product.find({ productGroup: req.params.productId, approvalStatus: 'approved' })
-    .populate('seller', 'name');
+  let sellers = await Product.find({
+    productGroup: req.params.productId,
+    approvalStatus: 'approved',
+  }).populate('seller', 'name');
 
   if (sellers.length === 0) {
     // Try as a seller product ID
-    const product = await Product.findById(req.params.productId)
-      .populate('seller', 'name');
+    const product = await Product.findById(req.params.productId).populate(
+      'seller',
+      'name',
+    );
     if (!product) {
       res.status(404);
       throw new Error('Product not found');
@@ -74,13 +84,20 @@ const getProductReviews = asyncHandler(async (req, res) => {
     sellers = [product];
   }
 
-  const allReviews = sellers.flatMap(s => s.reviews);
+  const allReviews = sellers.flatMap((s) => s.reviews);
   const totalReviews = sellers.reduce((sum, s) => sum + s.numReviews, 0);
-  const avgRating = totalReviews > 0
-    ? sellers.reduce((sum, s) => sum + (s.ratings * s.numReviews), 0) / totalReviews
-    : 0;
+  const avgRating =
+    totalReviews > 0
+      ? sellers.reduce((sum, s) => sum + s.ratings * s.numReviews, 0) /
+        totalReviews
+      : 0;
 
-  res.json({ success: true, reviews: allReviews, ratings: avgRating, numReviews: totalReviews });
+  res.json({
+    success: true,
+    reviews: allReviews,
+    ratings: avgRating,
+    numReviews: totalReviews,
+  });
 });
 
 // @desc   Delete review
@@ -99,7 +116,10 @@ const deleteReview = asyncHandler(async (req, res) => {
     throw new Error('Review not found');
   }
 
-  if (review.user.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+  if (
+    review.user.toString() !== req.user._id.toString() &&
+    req.user.role !== 'admin'
+  ) {
     res.status(403);
     throw new Error('Not authorized to delete this review');
   }
@@ -107,17 +127,23 @@ const deleteReview = asyncHandler(async (req, res) => {
   product.reviews.pull(req.params.reviewId);
   product.numReviews = product.reviews.length;
   product.ratings = product.reviews.length
-    ? product.reviews.reduce((acc, r) => acc + r.rating, 0) / product.reviews.length
+    ? product.reviews.reduce((acc, r) => acc + r.rating, 0) /
+      product.reviews.length
     : 0;
 
   await product.save();
 
   // Update group stats
-  const allSellers = await Product.find({ productGroup: product.productGroup, approvalStatus: 'approved' });
+  const allSellers = await Product.find({
+    productGroup: product.productGroup,
+    approvalStatus: 'approved',
+  });
   const totalReviews = allSellers.reduce((sum, s) => sum + s.numReviews, 0);
-  const avgRating = totalReviews > 0
-    ? allSellers.reduce((sum, s) => sum + (s.ratings * s.numReviews), 0) / totalReviews
-    : 0;
+  const avgRating =
+    totalReviews > 0
+      ? allSellers.reduce((sum, s) => sum + s.ratings * s.numReviews, 0) /
+        totalReviews
+      : 0;
 
   await ProductGroup.findByIdAndUpdate(product.productGroup, {
     totalReviews,

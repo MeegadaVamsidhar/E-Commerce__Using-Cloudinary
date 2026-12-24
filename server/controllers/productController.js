@@ -7,7 +7,7 @@ const cloudinary = require('../config/cloudinary');
 const SORT_STRATEGIES = {
   'price-asc': (a, b) => a.lowestPrice - b.lowestPrice,
   'price-desc': (a, b) => b.lowestPrice - a.lowestPrice,
-  'rating': (a, b) => b.avgRating - a.avgRating,
+  rating: (a, b) => b.avgRating - a.avgRating,
 };
 
 const DEFAULT_SORT = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
@@ -27,7 +27,10 @@ function buildFilterQuery(params) {
   const query = {};
 
   if (typeof keyword === 'string' && keyword.trim()) {
-    const search = { $regex: escapeRegex(keyword.trim().slice(0, 100)), $options: 'i' };
+    const search = {
+      $regex: escapeRegex(keyword.trim().slice(0, 100)),
+      $options: 'i',
+    };
     query.$or = [
       { name: search },
       { brand: search },
@@ -59,7 +62,7 @@ exports.getProducts = async (req, res, next) => {
     });
 
     const approvedGroups = productGroups.filter(
-      (group) => group.sellers && group.sellers.length > 0
+      (group) => group.sellers && group.sellers.length > 0,
     );
 
     const total = approvedGroups.length;
@@ -68,7 +71,10 @@ exports.getProducts = async (req, res, next) => {
     const sortedGroups = [...approvedGroups].sort(sortStrategy);
 
     const startIndex = (Number(page) - 1) * Number(limit);
-    const paginatedGroups = sortedGroups.slice(startIndex, startIndex + Number(limit));
+    const paginatedGroups = sortedGroups.slice(
+      startIndex,
+      startIndex + Number(limit),
+    );
 
     res.json({
       products: paginatedGroups,
@@ -92,7 +98,10 @@ exports.getCategories = async (req, res, next) => {
       const names = await ProductGroup.distinct('category');
       categories = names.sort().map((name) => ({
         name,
-        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        slug: name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, ''),
       }));
     }
 
@@ -110,7 +119,9 @@ exports.getCloudinaryProductImages = async (req, res, next) => {
   ].every(Boolean);
 
   if (!configured) {
-    return res.status(503).json({ message: 'Cloudinary product images are not configured.' });
+    return res
+      .status(503)
+      .json({ message: 'Cloudinary product images are not configured.' });
   }
 
   try {
@@ -188,7 +199,9 @@ exports.getRecommendations = async (req, res, next) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ message: 'Product ID is invalid.' });
     }
-    const product = await ProductGroup.findById(req.params.id).select('category');
+    const product = await ProductGroup.findById(req.params.id).select(
+      'category',
+    );
     if (!product) {
       return res.status(404).json({ message: 'Product not found.' });
     }
@@ -222,17 +235,18 @@ async function updateGroupReviewStats(productGroupId) {
 
   const totalReviews = allSellers.reduce(
     (sum, seller) => sum + seller.numReviews,
-    0
+    0,
   );
 
   const weightedRatingSum = allSellers.reduce(
     (sum, seller) => sum + seller.ratings * seller.numReviews,
-    0
+    0,
   );
 
-  const avgRating = totalReviews > 0
-    ? Math.round((weightedRatingSum / totalReviews) * 10) / 10
-    : 0;
+  const avgRating =
+    totalReviews > 0
+      ? Math.round((weightedRatingSum / totalReviews) * 10) / 10
+      : 0;
 
   await ProductGroup.findByIdAndUpdate(productGroupId, {
     totalReviews,

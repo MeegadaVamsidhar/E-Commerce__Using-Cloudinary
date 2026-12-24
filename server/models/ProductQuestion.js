@@ -11,7 +11,7 @@ const productQuestionSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 80 },
     question: { type: String, required: true, trim: true, maxlength: 1000 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 productQuestionSchema.index({ productGroup: 1, createdAt: -1 });

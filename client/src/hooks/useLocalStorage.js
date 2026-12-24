@@ -4,7 +4,7 @@
 // so values survive page refreshes automatically.
 // ============================================================
 
-import { useState } from 'react'
+import { useState } from 'react';
 
 /**
  * Works exactly like useState but persists to localStorage.
@@ -14,28 +14,29 @@ import { useState } from 'react'
 const useLocalStorage = (key, initialValue) => {
   const [storedValue, setStoredValue] = useState(() => {
     try {
-      const item = window.localStorage.getItem(key)
+      const item = window.localStorage.getItem(key);
       // Parse stored JSON if it exists, otherwise use the default
-      return item ? JSON.parse(item) : initialValue
+      return item ? JSON.parse(item) : initialValue;
     } catch (error) {
-      console.warn(`Error reading localStorage key "${key}":`, error)
-      return initialValue
+      console.warn(`Error reading localStorage key "${key}":`, error);
+      return initialValue;
     }
-  })
+  });
 
   // Wrapper function that saves to localStorage AND React state
   const setValue = (value) => {
     try {
       // Allow functions (like setState(prev => ...)) to work too
-      const valueToStore = value instanceof Function ? value(storedValue) : value
-      setStoredValue(valueToStore)
-      window.localStorage.setItem(key, JSON.stringify(valueToStore))
+      const valueToStore =
+        value instanceof Function ? value(storedValue) : value;
+      setStoredValue(valueToStore);
+      window.localStorage.setItem(key, JSON.stringify(valueToStore));
     } catch (error) {
-      console.warn(`Error setting localStorage key "${key}":`, error)
+      console.warn(`Error setting localStorage key "${key}":`, error);
     }
-  }
+  };
 
-  return [storedValue, setValue]
-}
+  return [storedValue, setValue];
+};
 
-export default useLocalStorage
+export default useLocalStorage;
